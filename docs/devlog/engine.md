@@ -20,3 +20,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 13:18 — reconnaissance du nid à 3 cases: seuil vérifié
 - 2026-12-17 13:38 — champs de flux BFS pour la circulation dans le nid
 - 2026-12-17 13:59 — faim individuelle, repas dans le stock, mort de faim
+- 2026-12-17 14:19 — répartition des tâches par âge: nourrices/fouilleuses
