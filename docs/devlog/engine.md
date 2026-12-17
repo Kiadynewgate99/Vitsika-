@@ -22,3 +22,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 13:59 — faim individuelle, repas dans le stock, mort de faim
 - 2026-12-17 14:19 — répartition des tâches par âge: nourrices/fouilleuses
 - 2026-12-17 15:00 — dépôt proportionnel à la qualité de la source
+- 2026-12-17 15:21 — éclaireuses: ignore parfois la piste (exploration)
