@@ -5,3 +5,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 07:50 — réglage: évaporation des pistes mesurée sur 8 graines
 - 2026-12-17 08:10 — mesure A/B recrutement piste: carte normale, 30k ticks
 - 2026-12-17 08:31 — mesure A/B source unique à 14 cases, 12k ticks
+- 2026-12-17 08:51 — durée de vie aléatoire par fourmi: test de désynchronisation
