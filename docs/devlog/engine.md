@@ -36,3 +36,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 19:27 — conservation nourriture sur 1M ticks: écart vérifié
 - 2026-12-17 19:47 — alignement pile 16 avant call: passe de revue complète
 - 2026-12-17 20:08 — TILE_IDX: dest != ty partout, chasse aux écrasements
+- 2026-12-17 20:28 — géométrie monde 40x40: canaris de fin de tableau
