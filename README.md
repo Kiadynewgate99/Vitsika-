@@ -56,6 +56,12 @@ make NASM=/chemin/vers/nasm SDL_LIBS="-L/chemin -lSDL2"
 | Bouton `RESET` | Nouvelle partie (même graine, compteurs remis à zéro) |
 | Clic gauche sur les boutons | Déclenche l'action du bouton |
 
+## Aperçu
+
+![Surface](docs/screenshot-surface.png)
+![Phéromones](docs/screenshot-pheromones.png)
+![Souterrain](docs/screenshot-underground.png)
+
 ## Architecture
 
 ```
@@ -70,6 +76,7 @@ rendering/camera.asm        caméra (centrage, panoramique, bornes)
 rendering/render.asm        rendu logiciel + présentation SDL2
 tests/headless.c            harnais de test C
 tests/wrappers.asm          adaptateurs C pour retours multi-registres
+docs/                       captures d'écran
 ```
 
 ### Format et conventions

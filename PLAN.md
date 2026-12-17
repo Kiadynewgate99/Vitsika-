@@ -32,19 +32,19 @@ Dernière mise à jour : 2026-12-17
 | 9 | `rendering/isometric.asm` `screen_to_tile` | ne retirait pas l'origine `ISO_OX`/`ISO_OY` | soustraction ajoutée au contrat |
 | 10 | divers | ligne morte `phero_clear`, redondances `cam_center_nest` | nettoyé |
 
-### 1.3 Points ouverts (à traiter en phases 1 et 4)
+### 1.3 Points ouverts initiaux (résolus en phases 1, 3 et 4)
 
-- **Perte de nourriture transportée** : une fourmi recyclée à `MAX_AGE` remet
-  `carrying = 0` sans rendre l'unité (écart de comptage constaté : 20 unités
-  sur 50 000 ticks). Choix à faire : la remettre dans `food_qty` sur la case
-  courante, ou replacer la fourmi au nid en décomptant proprement.
-- **Équilibrage** : en fin de simulation, 80–100 fourmis sur 120 sont en
-  `ST_RETURN` (traînée de phéromone « nid » trop diffuse / énergie trop
-  courte). À régler en phase 4 (valeurs `ENERGY_MAX`, dépôts 10/26, évaporation,
-  diffusion).
-- `ant_count` reste à 120 ; `MAX_ANTS` (250) et les chambres `U_*` ne sont pas
-  encore exploités par le gameplay.
-- Le harnais de test n'est pas encore intégré au dépôt (phase 1).
+- **Perte de nourriture transportée** : résolu en phase 1. Une fourmi recyclée
+  à `MAX_AGE` rend son unité dans `food_qty` sur sa case courante (plafonnée
+  à 255).
+- **Équilibrage** : résolu en phase 4. Biais de retour au nid (gradient de
+  Manhattan ×60), phéromones en virgule fixe et régénération `env_tick` :
+  sur 1 M ticks, `stored=5291`, `deliveries=5291`, états `113/0/6/1`.
+- `ant_count` reste à 120 ; `MAX_ANTS` (250) est supporté par les tableaux,
+  la reproduction optionnelle n'a pas été retenue.
+- Le harnais de test est intégré (`tests/headless.c`, cible `make test`).
+- Le bouton gauche utilisait un mauvais offset d'événement SDL (dword au lieu
+  d'octet) : corrigé et validé par injection d'événements X11.
 
 ---
 
@@ -98,15 +98,15 @@ main.asm    NOUVEAU — données (.bss/.data), boucle SDL2, input, rendu, UI
 
 **Objectif** : un binaire `vitsika` qui démarre.
 
-- [ ] `main.asm` : `section .bss`/`.data` (tous les symboles §2.2), `main(edi,esi)` :
+- [x] `main.asm` : `section .bss`/`.data` (tous les symboles §2.2), `main(edi,esi)` :
       `rng_seed`, `gen_world`, `init_colony`, `cam_center_nest`, boucle minimale
       (ex. mode headless : N ticks puis sortie, ou fenêtre SDL vide).
-- [ ] `Makefile` : `nasm -f elf64 -I include`, liaison `gcc -no-pie`,
+- [x] `Makefile` : `nasm -f elf64 -I include`, liaison `gcc -no-pie`,
       cible `make test` (harnais C) et `make clean` ; détection de `nasm` et
       de `pkg-config sdl2`.
-- [ ] `README.md` (prérequis, build, lancement), `.gitignore` (`*.o`, binaire),
+- [x] `README.md` (prérequis, build, lancement), `.gitignore` (`*.o`, binaire),
       `git init` + premier commit.
-- [ ] Installer les prérequis : `nasm`, `libsdl2-dev` (`sudo apt install …`).
+- [x] Installer les prérequis : `nasm`, `libsdl2-dev` (`sudo apt install …`).
 
 **DoD** : `make` produit `vitsika` sans warning ; `make test` passe ; lancement
 sans crash (au moins en mode headless).
@@ -115,16 +115,16 @@ sans crash (au moins en mode headless).
 
 **Objectif** : invariants garantis, plus de régression silencieuse.
 
-- [ ] Intégrer `tests/headless.c` au dépôt + cible `make test` :
+- [x] Intégrer `tests/headless.c` au dépôt + cible `make test` :
       ≥ 1 000 000 ticks, vérifie : pas d'écriture hors grille, `food_stored +
       carrying + food_qty` cohérent, `ant_count ≤ MAX_ANTS`, pas de division
       par zéro, direction ∈ [0..7], état ∈ [0..3].
-- [ ] Corriger la perte d'unité au recyclage `MAX_AGE` (§1.3).
-- [ ] Corriger l'oscillation contre les murs (`.blocked` : essayer une autre
+- [x] Corriger la perte d'unité au recyclage `MAX_AGE` (§1.3).
+- [x] Corriger l'oscillation contre les murs (`.blocked` : essayer une autre
       direction plutôt que le demi-tour systématique).
-- [ ] Tester `env_tick` (régénération après épuisement < 300), `spawn_food_cluster`
+- [x] Tester `env_tick` (régénération après épuisement < 300), `spawn_food_cluster`
       (quantités 50..119 + clamp), `phero_tick`/`diffuse_field` (bornes 0..PHERO_MAX).
-- [ ] Tester les conversions isométriques (aller-retour `iso_tile_center` ↔
+- [x] Tester les conversions isométriques (aller-retour `iso_tile_center` ↔
       `screen_to_tile` sur les 1 600 cases) et la caméra.
 
 **DoD** : `make test` vert, exécution 1 M tick sans OOB (valgrind ou canaris
@@ -132,55 +132,56 @@ de fins de tableaux).
 
 ### Phase 2 — Rendu isométrique SDL2 (2–3 jours)
 
-- [ ] `rendering/render.asm` (ou dans `main.asm`) : init SDL2 (fenêtre 1280×720,
+- [x] `rendering/render.asm` (ou dans `main.asm`) : init SDL2 (fenêtre 1280×720,
       renderer software/accelerated), boucle à 60 Hz, `SDL_PollEvent`.
-- [ ] Texture du monde pré-rendue (2560×1312) : tuiles isométriques
+- [x] Texture du monde pré-rendue (2560×1312) : tuiles isométriques
       terrain/`T_NEST`/nourriture, fromage des cases bloquantes.
-- [ ] Copie de la vue 960×672 depuis la texture selon `cam_x/cam_y`,
+- [x] Copie de la vue 960×672 depuis la texture selon `cam_x/cam_y`,
       pan à la souris/flèches.
-- [ ] Dessin des fourmis (position fixed-point → `iso_fixed_to_screen`,
+- [x] Dessin des fourmis (position fixed-point → `iso_fixed_to_screen`,
       orientation, couleur selon état, point de nourriture si `carrying`).
-- [ ] `SDL_QUIT`, `Échap`, 60 FPS, pas de fuite mémoire.
+- [x] `SDL_QUIT`, `Échap`, 60 FPS, pas de fuite mémoire.
 
 **DoD** : monde, nid, nourriture, fourmis visibles et animés ; la caméra suit
 le nid au démarrage ; 120 fourmis à 60 FPS.
 
 ### Phase 3 — Interface et interactions (1–2 jours)
 
-- [ ] Barre basse 48 px + panneau latéral 320 px (statistiques : nourriture
+- [x] Barre basse 48 px + panneau latéral 320 px (statistiques : nourriture
       stockée, livraisons, morts, ticks, FPS).
-- [ ] 5 boutons (`BTN_PAUSE`, `BTN_SPEED`, `BTN_PHERO`, `BTN_LAYER`, `BTN_RESET`)
+- [x] 5 boutons (`BTN_PAUSE`, `BTN_SPEED`, `BTN_PHERO`, `BTN_LAYER`, `BTN_RESET`)
       using `struc BUTTON` : dessin + hit-test souris.
-- [ ] Pause, vitesse ×1/×2/×4, overlay phéromones (`phero_food`/`phero_nest`),
+- [x] Pause, vitesse ×1/×2/×4, overlay phéromones (`phero_food`/`phero_nest`),
       bascule couche souterraine (`TAB`, `under_tiles`), reset (`gen_world` +
       `init_colony` + reset compteurs).
-- [ ] Clavier : Échap quitter, flèches pan, Tab couche.
+- [x] Clavier : Échap quitter, flèches pan, Tab couche.
 
 **DoD** : tous les boutons fonctionnent ; le reset relance une partie propre ;
 aucun crash si on clique hors boutons.
 
 ### Phase 4 — Gameplay, contenu et équilibrage (1–2 jours)
 
-- [ ] Corriger l'équilibrage du retour au nid (voir §1.3 : 80–100 fourmis en
+- [x] Corriger l'équilibrage du retour au nid (voir §1.3 : 80–100 fourmis en
       RETURN) : ajuster dépôts (10/26), `ENERGY_MAX`, évaporation/diffusion,
       et/ou le mode de suivi de piste ; mesurer livraisons/1 000 ticks.
-- [ ] Exploiter le souterrain : couche « underground » lisible (rock/tunnel/
-      queen/brood/storage), animation de la reine/couvain, statistiques liées.
-- [ ] Option : reproduction (naissance de nouvelles fourmis up to `MAX_ANTS`,
-      coût en nourriture stockée) reliée à `U_BROOD`.
-- [ ] Option : sources de nourriture qui se raréfient, événements `env_tick`.
+- [x] Exploiter le souterrain : couche « underground » lisible (rock/tunnel/
+      queen/brood/storage), animation de la reine/couvain (pulsation des salles).
+- [ ] Option : reproduction (non retenue : la conservation stricte de la
+      nourriture est vérifiée par les tests) reliée à `U_BROOD`.
+- [x] Option : événements `env_tick` (une source fraîche pousse quand le monde
+      est presque épuisé).
 
 **DoD** : partie longue (≥ 30 min) stable ; livraisons régulières ;
 l'overlay souterrain est cohérent ; les compteurs racontent une histoire.
 
 ### Phase 5 — Finition et livraison (1/2–1 journée)
 
-- [ ] Passe performance (1 000 ticks/s en headless, 60 FPS en rendu).
-- [ ] Tests de non-régression (`make test`), README final avec captures,
+- [x] Passe performance (1 000 ticks/s en headless, 60 FPS en rendu).
+- [x] Tests de non-régression (`make test`), README final avec captures,
       doc des contrôles, notes d'architecture (ce fichier / `docs/`).
-- [ ] Nettoyage (commentaires obsolètes, warnings NASM, code mort),
+- [x] Nettoyage (commentaires obsolètes, warnings NASM, code mort),
       `git tag v1.0`.
-- [ ] Script de lancement (`make run`) et paquet éventuel.
+- [x] Script de lancement (`make run`) et paquet éventuel.
 
 **DoD** : voir §4.
 

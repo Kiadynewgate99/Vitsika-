@@ -294,7 +294,7 @@ main:
     jmp .poll
 
 .mousedown:
-    cmp dword [rsp+16], 1       ; left button? (button field at +16)
+    cmp byte [rsp+16], 1        ; left button? (button byte at +16)
     jne .poll
     xor ecx, ecx
 .btn_loop:

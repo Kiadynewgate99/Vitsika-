@@ -37,5 +37,5 @@ run: vitsika
 	./vitsika
 
 clean:
-	rm -f vitsika main.o main_test.o tests/test_headless
+	rm -f vitsika main.o main_test.o tests/test_headless tests/wrappers.o
 	rm -f engine/*.o rendering/*.o
