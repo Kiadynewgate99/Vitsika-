@@ -9,6 +9,8 @@ default rel
 
 extern phero_food
 extern phero_nest
+extern phero_tmp
+extern air_temp
 extern sim_ticks
 
 global phero_tick
@@ -98,13 +100,28 @@ phero_tick:
     push rbx
     push r12
     push r13
+    push r14
+    ; evaporation rate depends on the air temperature: x -= ceil(x / 2^shift)
+    mov ecx, 10                       ; mild: 1/512 per tick (a trail lasts ~500 ticks)
+    cmp dword [air_temp], 10
+    jge .t1
+    mov ecx, 11                      ; cold: slower
+.t1:
+    cmp dword [air_temp], 30
+    jl .t2
+    mov ecx, 9                       ; hot: faster
+.t2:
+    mov r14d, 1
+    shl r14d, cl
+    dec r14d                         ; mask
     lea rbx, [phero_food]
     mov r12d, GRID_CELLS
     xor r13d, r13d
 .evap_food:
     movzx eax, word [rbx+r13*2]
-    imul eax, 127
-    shr eax, 7
+    lea edx, [rax+r14]
+    shr edx, cl
+    sub eax, edx
     mov [rbx+r13*2], ax
     inc r13d
     cmp r13d, r12d
@@ -114,8 +131,9 @@ phero_tick:
     xor r13d, r13d
 .evap_nest:
     movzx eax, word [rbx+r13*2]
-    imul eax, 127
-    shr eax, 7
+    lea edx, [rax+r14]
+    shr edx, cl
+    sub eax, edx
     mov [rbx+r13*2], ax
     inc r13d
     cmp r13d, r12d
@@ -126,6 +144,7 @@ phero_tick:
     jnz .done
     call diffuse_field
 .done:
+    pop r14
     pop r13
     pop r12
     pop rbx
@@ -140,6 +159,8 @@ diffuse_field:
     push r15
     mov r15d, 0                 ; field 0=food 1=nest
 .field:
+    test r15d, r15d
+    jz .skipf                   ; the food trail does not diffuse: it stays a narrow lane
     lea rbx, [phero_food]
     lea r12, [phero_nest]
     cmp r15d, 1
@@ -215,7 +236,8 @@ diffuse_field:
     mov eax, PHERO_MAX
 .wrt:
     TILE_IDX rcx, r14, r13
-    mov [rbx+rcx*2], ax
+    lea rdx, [phero_tmp]
+    mov [rdx+rcx*2], ax         ; write to the back buffer: no directional bias
 .next:
     inc r14d
     cmp r14d, GRID_W
@@ -223,6 +245,12 @@ diffuse_field:
     inc r13d
     cmp r13d, GRID_H
     jb .ty
+    ; commit the back buffer to the field
+    lea rsi, [phero_tmp]
+    mov rdi, rbx
+    mov ecx, GRID_CELLS
+    rep movsw
+.skipf:
     inc r15d
     cmp r15d, 2
     jb .field
@@ -232,3 +260,5 @@ diffuse_field:
     pop r12
     pop rbx
     ret
+
+section .note.GNU-stack noalloc noexec nowrite progbits
