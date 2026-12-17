@@ -18,3 +18,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 12:37 — climat: saison/heure -> température, ponte arrêtée < 12 °C
 - 2026-12-17 12:57 — orientation par intégration de trajet + erreur d'odomètre
 - 2026-12-17 13:18 — reconnaissance du nid à 3 cases: seuil vérifié
+- 2026-12-17 13:38 — champs de flux BFS pour la circulation dans le nid
