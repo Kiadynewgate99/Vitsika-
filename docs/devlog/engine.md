@@ -31,3 +31,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 17:24 — rayon de rôde des oisives proportionnel à la population
 - 2026-12-17 17:44 — alerte nid: ne pas relancer à chaque butin si stock plein
 - 2026-12-17 18:05 — piste saturante au-delà de 600: correction du poids
+- 2026-12-17 18:46 — odeur de la pile déposée: niveaux 3/2/1 à 2 cases
