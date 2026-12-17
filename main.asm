@@ -43,6 +43,8 @@ global nest_ty
 global food_stored
 global deliveries
 global ant_deaths
+global food_spent
+global ants_born
 global sim_ticks
 global cam_x
 global cam_y
@@ -108,6 +110,8 @@ nest_ty:       resd 1
 food_stored:   resd 1
 deliveries:    resd 1
 ant_deaths:    resd 1
+food_spent:    resd 1
+ants_born:     resd 1
 sim_ticks:     resd 1
 cam_x:         resd 1
 cam_y:         resd 1

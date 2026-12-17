@@ -40,8 +40,9 @@ Dernière mise à jour : 2026-12-17
 - **Équilibrage** : résolu en phase 4. Biais de retour au nid (gradient de
   Manhattan ×60), phéromones en virgule fixe et régénération `env_tick` :
   sur 1 M ticks, `stored=5291`, `deliveries=5291`, états `113/0/6/1`.
-- `ant_count` reste à 120 ; `MAX_ANTS` (250) est supporté par les tableaux,
-  la reproduction optionnelle n'a pas été retenue.
+- La colonie démarre à 120 fourmis et peut croître jusqu'à `MAX_ANTS` (250) :
+  chaque naissance coûte `REPRO_COST` (24) unités de nourriture stockée,
+  suivies par `food_spent`/`ants_born`.
 - Le harnais de test est intégré (`tests/headless.c`, cible `make test`).
 - Le bouton gauche utilisait un mauvais offset d'événement SDL (dword au lieu
   d'octet) : corrigé et validé par injection d'événements X11.
@@ -68,7 +69,7 @@ main.asm    NOUVEAU — données (.bss/.data), boucle SDL2, input, rendu, UI
 | `terrain`, `food_qty`, `under_tiles` | `resb GRID_CELLS` | 1 600 o chacun |
 | `phero_food`, `phero_nest` | `resw GRID_CELLS` | 3 200 o chacun |
 | `rng_state`, `nest_tx`, `nest_ty` | `resd 1` | 4 chacun |
-| `food_stored`, `deliveries`, `ant_deaths`, `sim_ticks` | `resd 1` | 4 chacun |
+| `food_stored`, `deliveries`, `ant_deaths`, `food_spent`, `ants_born`, `sim_ticks` | `resd 1` | 4 chacun |
 | `cam_x`, `cam_y` | `resd 1` | 4 chacun |
 | `rng_seed`, `init_colony`, `gen_world`, `sim_tick_all` | points d'entrée moteur | — |
 | `iso_tile_center`, `iso_fixed_to_screen`, `screen_to_tile`, `cam_center_nest`, `cam_pan` | points d'entrée rendu | — |
@@ -166,8 +167,8 @@ aucun crash si on clique hors boutons.
       et/ou le mode de suivi de piste ; mesurer livraisons/1 000 ticks.
 - [x] Exploiter le souterrain : couche « underground » lisible (rock/tunnel/
       queen/brood/storage), animation de la reine/couvain (pulsation des salles).
-- [ ] Option : reproduction (non retenue : la conservation stricte de la
-      nourriture est vérifiée par les tests) reliée à `U_BROOD`.
+- [x] Reproduction reliée à `U_BROOD` : naissances jusqu'à `MAX_ANTS`, coût
+      en nourriture stockée (`REPRO_COST`), compteurs `food_spent`/`ants_born`.
 - [x] Option : événements `env_tick` (une source fraîche pousse quand le monde
       est presque épuisé).
 

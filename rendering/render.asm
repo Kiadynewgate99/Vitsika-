@@ -39,6 +39,8 @@ extern nest_ty
 extern food_stored
 extern deliveries
 extern ant_deaths
+extern food_spent
+extern ants_born
 extern sim_ticks
 extern cam_x
 extern cam_y
@@ -73,6 +75,7 @@ s_deaths:    db "DEATHS", 0
 s_ticks:     db "TICKS", 0
 s_fps:       db "FPS", 0
 s_ants:      db "ANTS", 0
+s_births:    db "BIRTHS", 0
 s_colony:    db "COLONY", 0
 s_search:    db "SEARCH", 0
 s_collect:   db "COLLECT", 0
@@ -1362,34 +1365,40 @@ render_frame:
     mov ecx, [ant_count]
     mov r8d, RGB(220,225,235)
     call draw_stat
+    mov edi, 976
+    mov esi, 280
+    lea rdx, [s_births]
+    mov ecx, [ants_born]
+    mov r8d, RGB(220,225,235)
+    call draw_stat
 
     ; ---- colony breakdown
     mov edi, 976
-    mov esi, 300
+    mov esi, 314
     lea rdx, [s_colony]
     mov ecx, 2
     mov r8d, RGB(240,205,110)
     call draw_text
     mov edi, 976
-    mov esi, 328
+    mov esi, 342
     lea rdx, [s_search]
     mov ecx, [rsp+4]
     mov r8d, RGB(205,210,220)
     call draw_stat
     mov edi, 976
-    mov esi, 356
+    mov esi, 370
     lea rdx, [s_collect]
     mov ecx, [rsp+8]
     mov r8d, RGB(205,210,220)
     call draw_stat
     mov edi, 976
-    mov esi, 384
+    mov esi, 398
     lea rdx, [s_return]
     mov ecx, [rsp+12]
     mov r8d, RGB(205,210,220)
     call draw_stat
     mov edi, 976
-    mov esi, 412
+    mov esi, 426
     lea rdx, [s_unload]
     mov ecx, [rsp+16]
     mov r8d, RGB(205,210,220)
@@ -1397,7 +1406,7 @@ render_frame:
 
     ; ---- status lines
     mov edi, 976
-    mov esi, 468
+    mov esi, 482
     lea rdx, [s_phero_off]
     mov r8d, RGB(140,150,165)
     cmp dword [ui_show_phero], 0
@@ -1409,7 +1418,7 @@ render_frame:
     call draw_text
 
     mov edi, 976
-    mov esi, 496
+    mov esi, 510
     lea rdx, [s_layer_surf]
     mov r8d, RGB(140,150,165)
     cmp dword [ui_show_under], 0
@@ -1421,7 +1430,7 @@ render_frame:
     call draw_text
 
     mov edi, 976
-    mov esi, 524
+    mov esi, 538
     lea rdx, [s_running]
     mov r8d, RGB(120,210,140)
     cmp dword [ui_paused], 0

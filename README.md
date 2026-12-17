@@ -5,9 +5,10 @@ x86-64 (NASM) avec SDL2 pour l'affichage.
 
 Les fourmis cherchent la nourriture, la ramènent au nid en suivant les
 phéromones, et le monde évolue (sources de nourriture, galeries et chambres
-souterraines). L'interface affiche le monde, les statistiques et permet de
-mettre en pause, changer la vitesse, afficher les phéromones, basculer la
-couche souterraine et réinitialiser la partie.
+souterraines). La colonie dépense sa nourriture stockée pour élever de
+nouvelles fourmis (jusqu'à 250). L'interface affiche le monde, les
+statistiques et permet de mettre en pause, changer la vitesse, afficher les
+phéromones, basculer la couche souterraine et réinitialiser la partie.
 
 ## Prérequis
 
@@ -100,4 +101,5 @@ docs/                       captures d'écran
 - phéromones : bornes, évaporation, diffusion ;
 - conversions isométriques sur les 1 600 cases et bornes caméra ;
 - 1 000 000 de ticks de simulation avec canaris de mémoire, conservation de
-  la nourriture, cohérence des compteurs et validité des fourmis.
+  la nourriture (stockée + dépensée + au sol + portée), cohérence des
+  compteurs, naissances (coût `REPRO_COST` = 24) et validité des fourmis.

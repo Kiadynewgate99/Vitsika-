@@ -36,6 +36,7 @@
 #define ST_RETURN 2
 #define ST_UNLOAD 3
 #define ENERGY_MAX 900
+#define REPRO_COST 24
 
 /* globals defined in main.asm */
 extern unsigned char ants[];
@@ -47,7 +48,7 @@ extern unsigned short phero_food[GRID_CELLS];
 extern unsigned short phero_nest[GRID_CELLS];
 extern unsigned int rng_state;
 extern int nest_tx, nest_ty;
-extern int food_stored, deliveries, ant_deaths, sim_ticks;
+extern int food_stored, deliveries, ant_deaths, food_spent, ants_born, sim_ticks;
 extern int cam_x, cam_y;
 extern int ui_paused, ui_speed, ui_show_phero, ui_show_under;
 
@@ -356,7 +357,7 @@ static void test_simulation_1m(void)
     check_ant_invariants("sim init");
     check_fields("sim init");
 
-    long prev_total = food_stored + count_food_total() + carried_total();
+    long prev_total = food_stored + food_spent + count_food_total() + carried_total();
     const int TICKS = 1000000;
     for (int t = 1; t <= TICKS; t++) {
         sim_tick_all();
@@ -364,23 +365,31 @@ static void test_simulation_1m(void)
             check_guards("sim tick");
             check_ant_invariants("sim tick");
             if ((t % 10000) == 0) check_fields("sim tick");
-            long total = food_stored + count_food_total() + carried_total();
+            long total = food_stored + food_spent + count_food_total() + carried_total();
             CHECK(total >= prev_total,
                   "food conservation decreased at tick %d: %ld -> %ld", t, prev_total, total);
             prev_total = total;
-            CHECK(deliveries == food_stored,
-                  "deliveries (%d) != food_stored (%d) at tick %d",
-                  deliveries, food_stored, t);
+            CHECK(deliveries == food_stored + food_spent,
+                  "deliveries (%d) != stored (%d) + spent (%d) at tick %d",
+                  deliveries, food_stored, food_spent, t);
+            CHECK(food_spent == ants_born * REPRO_COST,
+                  "spent (%d) != births (%d) * cost at tick %d",
+                  food_spent, ants_born, t);
         }
     }
     CHECK(deliveries > 100, "too few deliveries after 1M ticks: %d", deliveries);
+    CHECK(ants_born > 0, "no new ants after 1M ticks");
+    CHECK(food_spent == ants_born * REPRO_COST,
+          "food_spent=%d ants_born=%d", food_spent, ants_born);
+    CHECK(ant_count > INIT_ANTS && ant_count <= MAX_ANTS,
+          "colony growth out of range: ant_count=%d", ant_count);
     CHECK(sim_ticks >= TICKS, "sim_ticks did not advance: %d", sim_ticks);
     int st[4] = {0};
     struct ant *a = (struct ant *)ants;
     for (int i = 0; i < ant_count; i++) st[a[i].state]++;
-    printf("ok sim_1m: stored=%d deliveries=%d deaths=%d food=%d states=%d/%d/%d/%d\n",
-           food_stored, deliveries, ant_deaths, count_food_total(),
-           st[0], st[1], st[2], st[3]);
+    printf("ok sim_1m: stored=%d deliveries=%d deaths=%d births=%d spent=%d food=%d states=%d/%d/%d/%d\n",
+           food_stored, deliveries, ant_deaths, ants_born, food_spent,
+           count_food_total(), st[0], st[1], st[2], st[3]);
 }
 
 int main(void)

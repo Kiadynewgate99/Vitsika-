@@ -19,6 +19,8 @@ extern food_stored
 extern deliveries
 extern sim_ticks
 extern ant_deaths
+extern food_spent
+extern ants_born
 
 global gen_world
 global env_tick
@@ -46,6 +48,8 @@ gen_world:
     mov dword [deliveries], 0
     mov dword [sim_ticks], 0
     mov dword [ant_deaths], 0
+    mov dword [food_spent], 0
+    mov dword [ants_born], 0
     mov dword [food_timer], 240
 
     ; --- terrain -------------------------------------------------

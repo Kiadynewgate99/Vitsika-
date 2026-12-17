@@ -47,6 +47,7 @@
 
 %define ENERGY_MAX    900
 %define MAX_AGE       30000        ; single-eighth steps
+%define REPRO_COST    24           ; food units spent per new worker
 ; Pheromone field resolution: 16-bit fixed point (scale 64).
 ; A logical deposit of 10/26 becomes 640/1664, so the per-tick
 ; evaporation (127/128) stays meaningful for small trails.

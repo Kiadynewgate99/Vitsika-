@@ -16,11 +16,14 @@ extern ants
 extern ant_count
 extern terrain
 extern food_qty
+extern under_tiles
 extern nest_tx
 extern nest_ty
 extern food_stored
 extern deliveries
 extern ant_deaths
+extern food_spent
+extern ants_born
 extern sim_ticks
 extern rng_below
 extern phero_tick
@@ -134,6 +137,83 @@ init_colony:
     ret
 
 ; ---------------------------------------------------------------
+; try_reproduce() : spend stored food to grow the colony from the brood
+; chamber, up to MAX_ANTS. Called after a successful delivery.
+; ---------------------------------------------------------------
+try_reproduce:
+    push rbx
+    push r12
+    push r13
+    push r14
+    push r15
+    cmp dword [ant_count], MAX_ANTS
+    jae .done
+    cmp dword [food_stored], REPRO_COST
+    jb .done
+    ; colony growth is only possible while a brood chamber exists
+    lea r15, [under_tiles]
+    xor ecx, ecx
+.brood_scan:
+    cmp byte [r15+rcx], U_BROOD
+    je .brood_ok
+    inc ecx
+    cmp ecx, GRID_CELLS
+    jb .brood_scan
+    jmp .done
+.brood_ok:
+    sub dword [food_stored], REPRO_COST
+    add dword [food_spent], REPRO_COST
+
+    mov r12d, [ant_count]       ; new ant index
+    mov rax, r12
+    imul rax, ANT_size
+    lea rbx, [ants]
+    add rbx, rax
+
+    mov [rbx+ANT.id], r12d
+    mov dword [rbx+ANT.state], ST_SEARCH
+    mov dword [rbx+ANT.energy], ENERGY_MAX
+    mov dword [rbx+ANT.carrying], 0
+    mov dword [rbx+ANT.age], 0
+    mov dword [rbx+ANT.alive], 1
+    mov dword [rbx+ANT.dist], 0
+    mov dword [rbx+ANT.timer], 0
+    mov dword [rbx+ANT.pad], 0
+
+    ; spawn near the nest centre, inside the cleared 7x7 area
+    mov r13d, [nest_tx]
+    shl r13d, 3
+    add r13d, 4
+    mov edi, 15
+    call rng_below
+    sub eax, 7
+    add r13d, eax
+    mov [rbx+ANT.x8], r13d
+
+    mov r14d, [nest_ty]
+    shl r14d, 3
+    add r14d, 4
+    mov edi, 15
+    call rng_below
+    sub eax, 7
+    add r14d, eax
+    mov [rbx+ANT.y8], r14d
+
+    mov edi, 8
+    call rng_below
+    mov [rbx+ANT.dir], eax
+
+    inc dword [ant_count]
+    inc dword [ants_born]
+.done:
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+; ---------------------------------------------------------------
 ; ant_pick_free_dir(rbx = ant) -> eax = new dir (0..7)
 ; Picks a free neighbouring direction (random starting offset around
 ; the current heading); falls back to the reverse if fully walled in.
@@ -228,6 +308,7 @@ ant_step:
     inc dword [food_stored]
     inc dword [deliveries]
     mov dword [rbx+ANT.carrying], 0
+    call try_reproduce
 .no_carry:
     mov dword [rbx+ANT.state], ST_SEARCH
     mov eax, [rbx+ANT.dir]
