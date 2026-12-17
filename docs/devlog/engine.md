@@ -26,3 +26,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 15:41 — dig_plan: site libre le plus proche du centre de chambre
 - 2026-12-17 16:02 — capacité stock 50/case, couvain 7/case: calculs vérifiés
 - 2026-12-17 16:22 — chantier repris par un ouvrier oisif si le creuseur meurt
+- 2026-12-17 16:43 — occ_update: compteur d'occupation par case
