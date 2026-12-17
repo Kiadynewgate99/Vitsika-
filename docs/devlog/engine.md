@@ -33,3 +33,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 18:05 — piste saturante au-delà de 600: correction du poids
 - 2026-12-17 18:46 — odeur de la pile déposée: niveaux 3/2/1 à 2 cases
 - 2026-12-17 19:06 — suivi nourriture déposée: repérée/mi-parcours/vidée
+- 2026-12-17 19:27 — conservation nourriture sur 1M ticks: écart vérifié
