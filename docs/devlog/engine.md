@@ -28,3 +28,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 16:22 — chantier repris par un ouvrier oisif si le creuseur meurt
 - 2026-12-17 16:43 — occ_update: compteur d'occupation par case
 - 2026-12-17 17:03 — cand_weight congestion K/(K+occ), K=4: mesure amoindrie
+- 2026-12-17 17:24 — rayon de rôde des oisives proportionnel à la population
