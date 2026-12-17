@@ -1,0 +1,5 @@
+*.o
+vitsika
+tests/test_headless
+core
+*.core
