@@ -11,3 +11,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 09:53 — vitesse diagonale normalisée 1,06: non-régression corner-cut
 - 2026-12-17 10:13 — mort réelle (alive) + réutilisation des slots: revue
 - 2026-12-17 10:34 — castes: reine immobile dans sa chambre, soldats en patrouille
+- 2026-12-17 10:54 — cycle larvaire: adulte à 128 ticks, nourrices priorisées
