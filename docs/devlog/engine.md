@@ -39,3 +39,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-17 20:28 — géométrie monde 40x40: canaris de fin de tableau
 - 2026-12-17 20:49 — reproduction: coût REPRO_COST suivi par food_spent
 - 2026-12-17 21:09 — sélection de direction: monotone avec la piste
+- 2026-12-17 21:30 — saturation phéromone PHERO_MAX: clamp testé
