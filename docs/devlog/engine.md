@@ -78,3 +78,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 19:54 — alignement pile 16 avant call: passe de revue complète
 - 2026-12-18 20:13 — TILE_IDX: dest != ty partout, chasse aux écrasements
 - 2026-12-18 20:32 — géométrie monde 40x40: canaris de fin de tableau
+- 2026-12-18 20:51 — reproduction: coût REPRO_COST suivi par food_spent
