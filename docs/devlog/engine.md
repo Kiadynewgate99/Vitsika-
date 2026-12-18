@@ -57,3 +57,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 12:35 — entretien quotidien + journal d'événements (anneau de 3)
 - 2026-12-18 12:54 — œuf de secours de la reine sous 30 individus
 - 2026-12-18 13:13 — climat: saison/heure -> température, ponte arrêtée < 12 °C
+- 2026-12-18 13:32 — orientation par intégration de trajet + erreur d'odomètre
