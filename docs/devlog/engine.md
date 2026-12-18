@@ -50,3 +50,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 10:02 — cap validé au centre de case (dir_open): relecture ABI pile
 - 2026-12-18 10:21 — demi-tour sur la même ligne en cas de blocage: cas mur
 - 2026-12-18 10:40 — vitesse diagonale normalisée 1,06: non-régression corner-cut
+- 2026-12-18 11:19 — mort réelle (alive) + réutilisation des slots: revue
