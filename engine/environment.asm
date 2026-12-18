@@ -21,15 +21,29 @@ extern sim_ticks
 extern ant_deaths
 extern food_spent
 extern ants_born
+extern brood_cells
+extern food_eaten
+extern free_larvae
+extern evt_push
+extern food_reset
+extern flow_build
+extern chambers_recount
+extern flow_nest
+extern flow_store
+extern flow_brood
 
 global gen_world
+global food_timer
 global env_tick
 global spawn_food_cluster
 global count_food_total
+global count_brood
 
 section .bss
 food_timer: resd 1
 
+section .rodata
+regen_interval: dd 300, 240, 600, 0      ; spring, summer, autumn, winter (ticks between new sources)
 section .text
 
 ; ---------------------------------------------------------------
@@ -49,6 +63,8 @@ gen_world:
     mov dword [sim_ticks], 0
     mov dword [ant_deaths], 0
     mov dword [food_spent], 0
+    mov dword [food_eaten], 0
+    mov dword [free_larvae], 0
     mov dword [ants_born], 0
     mov dword [food_timer], 240
 
@@ -130,6 +146,11 @@ gen_world:
 
     ; --- underground -------------------------------------------------
     call gen_underground
+    call food_reset
+    call clear_carved
+    call count_brood
+    call chambers_recount
+    call build_flows
 
     pop r15
     pop r14
@@ -249,6 +270,55 @@ spawn_food_cluster:
 ; ---------------------------------------------------------------
 ; count_food_total() -> eax
 ; ---------------------------------------------------------------
+; clear_carved(): no stone may sit on a dug tile (chambers/tunnels are walkable)
+clear_carved:
+    lea rax, [under_tiles]
+    lea rdx, [terrain]
+    xor ecx, ecx
+.l: cmp byte [rax+rcx], U_ROCK
+    je .n
+    cmp byte [rdx+rcx], T_STONE
+    jne .n
+    mov byte [rdx+rcx], T_GRASS
+.n: inc ecx
+    cmp ecx, GRID_CELLS
+    jb .l
+    ret
+
+; build_flows(): BFS distance fields to the nest, the food store and the brood chamber
+build_flows:
+    sub rsp, 8
+    lea rdi, [flow_nest]
+    mov esi, [nest_tx]
+    mov edx, [nest_ty]
+    call flow_build
+    lea rdi, [flow_store]
+    mov esi, STORE_TX
+    mov edx, STORE_TY
+    call flow_build
+    lea rdi, [flow_brood]
+    mov esi, BROOD_TX
+    mov edx, BROOD_TY
+    call flow_build
+    add rsp, 8
+    ret
+
+; count_brood() : cache the number of U_BROOD tiles (brood_cells)
+count_brood:
+    lea rax, [under_tiles]
+    xor ecx, ecx
+    xor edx, edx
+.loop:
+    cmp byte [rax+rcx], U_BROOD
+    jne .next
+    inc edx
+.next:
+    inc ecx
+    cmp ecx, GRID_CELLS
+    jb .loop
+    mov [brood_cells], edx
+    ret
+
 count_food_total:
     lea rax, [food_qty]
     xor ecx, ecx
@@ -273,12 +343,26 @@ env_tick:
     dec dword [food_timer]
     cmp dword [food_timer], 0
     jg .done
+    mov eax, [sim_ticks]            ; the supply follows the seasons
+    shr eax, 10
+    xor edx, edx
+    mov ecx, 30
+    div ecx
+    and eax, 3
+    lea rdx, [regen_interval]
+    mov ecx, [rdx+rax*4]
     mov dword [food_timer], 240
+    test ecx, ecx
+    jz .done                        ; winter: nothing grows
+    mov [food_timer], ecx
     call count_food_total
-    cmp eax, 300
+    cmp eax, FOOD_REGEN_LOW
     jae .done
     ; world is nearly stripped of food: grow a fresh source
     call spawn_food_cluster
+    mov edi, EVT_SOURCE
+    xor esi, esi
+    call evt_push
 .done:
     add rsp, 8
     ret
@@ -477,3 +561,5 @@ carve_path_from_nest:
     pop r12
     pop rbx
     ret
+
+section .note.GNU-stack noalloc noexec nowrite progbits
