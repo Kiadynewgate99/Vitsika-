@@ -64,3 +64,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 15:08 — répartition des tâches par âge: nourrices/fouilleuses
 - 2026-12-18 15:27 — dépôt proportionnel à la qualité de la source
 - 2026-12-18 15:46 — éclaireuses: ignore parfois la piste (exploration)
+- 2026-12-18 16:05 — dig_plan: site libre le plus proche du centre de chambre
