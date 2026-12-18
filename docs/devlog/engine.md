@@ -60,3 +60,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 13:32 — orientation par intégration de trajet + erreur d'odomètre
 - 2026-12-18 13:51 — reconnaissance du nid à 3 cases: seuil vérifié
 - 2026-12-18 14:10 — champs de flux BFS pour la circulation dans le nid
+- 2026-12-18 14:49 — faim individuelle, repas dans le stock, mort de faim
