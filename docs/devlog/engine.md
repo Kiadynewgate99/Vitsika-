@@ -71,3 +71,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 17:21 — cand_weight congestion K/(K+occ), K=4: mesure amoindrie
 - 2026-12-18 17:40 — rayon de rôde des oisives proportionnel à la population
 - 2026-12-18 18:19 — alerte nid: ne pas relancer à chaque butin si stock plein
+- 2026-12-18 18:38 — piste saturante au-delà de 600: correction du poids
