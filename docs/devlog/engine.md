@@ -49,3 +49,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 09:43 — durée de vie aléatoire par fourmi: test de désynchronisation
 - 2026-12-18 10:02 — cap validé au centre de case (dir_open): relecture ABI pile
 - 2026-12-18 10:21 — demi-tour sur la même ligne en cas de blocage: cas mur
+- 2026-12-18 10:40 — vitesse diagonale normalisée 1,06: non-régression corner-cut
