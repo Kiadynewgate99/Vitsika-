@@ -65,3 +65,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 15:27 — dépôt proportionnel à la qualité de la source
 - 2026-12-18 15:46 — éclaireuses: ignore parfois la piste (exploration)
 - 2026-12-18 16:05 — dig_plan: site libre le plus proche du centre de chambre
+- 2026-12-18 16:24 — capacité stock 50/case, couvain 7/case: calculs vérifiés
