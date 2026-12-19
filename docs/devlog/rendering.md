@@ -22,3 +22,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 13:51 — render_compose séparé de la présentation SDL
 - 2026-12-19 14:10 — tools/shot: capture PPM headless sans fenêtre
 - 2026-12-19 14:30 — rig: pivot au sol (20,23), cellule 41x25
+- 2026-12-19 14:49 — rig: 46 frames nettoyées x 2 banques de palette
