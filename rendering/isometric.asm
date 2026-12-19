@@ -63,3 +63,5 @@ screen_to_tile:
     mov eax, ecx
     mov edx, r8d
     ret
+
+section .note.GNU-stack noalloc noexec nowrite progbits
