@@ -14,3 +14,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 11:00 — compteur au-dessus des cases à >= 14 fourmis
 - 2026-12-19 11:19 — hud: barre d'outils 6 boutons + zones cliquables
 - 2026-12-19 11:38 — hud: date/saison/température dérivées de sim_ticks
+- 2026-12-19 11:57 — hud: panneau Colonie (castes, santé, réserve)
