@@ -47,3 +47,5 @@ cam_clamp:
     CLAMP_RD eax, -160, ISO_TEX_H-VIEW_H+160
     mov [cam_y], eax
     ret
+
+section .note.GNU-stack noalloc noexec nowrite progbits
