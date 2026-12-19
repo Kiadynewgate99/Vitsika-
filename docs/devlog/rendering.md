@@ -26,3 +26,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 15:08 — anim repos: timers ramassage/dépôt/repas/soin
 - 2026-12-19 15:27 — anim marche/course/portage selon l'état
 - 2026-12-19 15:46 — cadavres animés (frames die) pendant 600 ticks
+- 2026-12-19 16:24 — phase par fourmi: fin de la marche au pas
