@@ -37,3 +37,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 19:16 — curseur Nourrir translucide sur la case survolée
 - 2026-12-19 19:35 — pick_tile: case sous le curseur avec le relief
 - 2026-12-19 19:54 — fps compteur hud: mesure lissée
+- 2026-12-19 20:13 — palette partagée rig/décor: cohérence des teintes
