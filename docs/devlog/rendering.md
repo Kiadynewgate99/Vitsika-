@@ -8,3 +8,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 08:46 — liseré de lumière + occlusion au pied des parois
 - 2026-12-19 09:05 — monticule d'entrée du nid: placement relatif au nid
 - 2026-12-19 09:24 — décor: rochers/buissons/touffes, graines fixes
+- 2026-12-19 09:43 — ombres sous les fourmis: alpha du rig
