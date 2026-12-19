@@ -20,3 +20,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 12:54 — police serif anti-aliasée, accents FR complets
 - 2026-12-19 13:32 — icônes pixel-art générées (tools/gen_assets.py)
 - 2026-12-19 13:51 — render_compose séparé de la présentation SDL
+- 2026-12-19 14:10 — tools/shot: capture PPM headless sans fenêtre
