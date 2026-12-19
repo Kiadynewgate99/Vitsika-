@@ -13,3 +13,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 10:40 — décalage visuel propre à chaque fourmi (anti-amas)
 - 2026-12-19 11:00 — compteur au-dessus des cases à >= 14 fourmis
 - 2026-12-19 11:19 — hud: barre d'outils 6 boutons + zones cliquables
+- 2026-12-19 11:38 — hud: date/saison/température dérivées de sim_ticks
