@@ -29,3 +29,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 16:24 — phase par fourmi: fin de la marche au pas
 - 2026-12-19 16:43 — blit rapide sans test alpha par pixel
 - 2026-12-19 17:02 — vue souterraine: même moteur de relief que la surface
+- 2026-12-19 17:21 — texture monde 2560x1312 pré-rendue, copie caméra
