@@ -40,3 +40,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 20:13 — palette partagée rig/décor: cohérence des teintes
 - 2026-12-19 20:32 — miroir frame idle à la place des 3 points legacy
 - 2026-12-19 20:51 — anti-aliasing police: seuils de couverture revus
+- 2026-12-19 21:10 — pré-rendu monde invalide seulement si creusement
