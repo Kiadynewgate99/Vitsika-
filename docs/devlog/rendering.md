@@ -32,3 +32,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 17:21 — texture monde 2560x1312 pré-rendue, copie caméra
 - 2026-12-19 17:40 — caméra: bornes + centrage nid au démarrage
 - 2026-12-19 18:00 — iso: aller-retour 1600 cases, erreur max 0
+- 2026-12-19 18:19 — reine couronnée visible dans sa cuvette (souterrain)
