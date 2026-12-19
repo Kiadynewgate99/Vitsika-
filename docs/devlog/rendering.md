@@ -34,3 +34,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 18:00 — iso: aller-retour 1600 cases, erreur max 0
 - 2026-12-19 18:19 — reine couronnée visible dans sa cuvette (souterrain)
 - 2026-12-19 18:38 — tas de graines dynamiques: 3 tailles selon quantité
+- 2026-12-19 19:16 — curseur Nourrir translucide sur la case survolée
