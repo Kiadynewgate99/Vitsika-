@@ -16,3 +16,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 11:38 — hud: date/saison/température dérivées de sim_ticks
 - 2026-12-19 11:57 — hud: panneau Colonie (castes, santé, réserve)
 - 2026-12-19 12:16 — hud: journal d'événements, anneau de 3 entrées
+- 2026-12-19 12:35 — hud: minicarte avec cadre caméra
