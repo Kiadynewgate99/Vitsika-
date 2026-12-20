@@ -43,3 +43,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-19 21:10 — pré-rendu monde invalide seulement si creusement
 - 2026-12-19 21:30 — sous-sol: terre pleine hors galeries/chambres
 - 2026-12-20 07:49 — relief par champ de hauteurs: interpolation bilinéaire fourmis
+- 2026-12-20 08:08 — parois stratifiées: rampes de couleur par profondeur
