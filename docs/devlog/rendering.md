@@ -45,3 +45,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 07:49 — relief par champ de hauteurs: interpolation bilinéaire fourmis
 - 2026-12-20 08:08 — parois stratifiées: rampes de couleur par profondeur
 - 2026-12-20 08:27 — terrain texturé par pixel en coordonnées monde
+- 2026-12-20 08:46 — liseré de lumière + occlusion au pied des parois
