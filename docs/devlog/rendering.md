@@ -55,3 +55,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 11:19 — hud: barre d'outils 6 boutons + zones cliquables
 - 2026-12-20 11:38 — hud: date/saison/température dérivées de sim_ticks
 - 2026-12-20 11:57 — hud: panneau Colonie (castes, santé, réserve)
+- 2026-12-20 12:16 — hud: journal d'événements, anneau de 3 entrées
