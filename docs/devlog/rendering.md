@@ -63,3 +63,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 14:10 — tools/shot: capture PPM headless sans fenêtre
 - 2026-12-20 14:30 — rig: pivot au sol (20,23), cellule 41x25
 - 2026-12-20 14:49 — rig: 46 frames nettoyées x 2 banques de palette
+- 2026-12-20 15:08 — anim repos: timers ramassage/dépôt/repas/soin
