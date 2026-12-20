@@ -58,3 +58,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 12:16 — hud: journal d'événements, anneau de 3 entrées
 - 2026-12-20 12:35 — hud: minicarte avec cadre caméra
 - 2026-12-20 12:54 — police serif anti-aliasée, accents FR complets
+- 2026-12-20 13:32 — icônes pixel-art générées (tools/gen_assets.py)
