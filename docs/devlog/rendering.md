@@ -76,3 +76,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 18:38 — tas de graines dynamiques: 3 tailles selon quantité
 - 2026-12-20 19:16 — curseur Nourrir translucide sur la case survolée
 - 2026-12-20 19:35 — pick_tile: case sous le curseur avec le relief
+- 2026-12-20 19:54 — fps compteur hud: mesure lissée
