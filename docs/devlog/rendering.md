@@ -70,3 +70,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 16:43 — blit rapide sans test alpha par pixel
 - 2026-12-20 17:02 — vue souterraine: même moteur de relief que la surface
 - 2026-12-20 17:21 — texture monde 2560x1312 pré-rendue, copie caméra
+- 2026-12-20 17:40 — caméra: bornes + centrage nid au démarrage
