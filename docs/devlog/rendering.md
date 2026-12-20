@@ -50,3 +50,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 09:24 — décor: rochers/buissons/touffes, graines fixes
 - 2026-12-20 09:43 — ombres sous les fourmis: alpha du rig
 - 2026-12-20 10:02 — tri en profondeur par comptage (x8+y8): stabilité
+- 2026-12-20 10:40 — décalage visuel propre à chaque fourmi (anti-amas)
