@@ -15,3 +15,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 11:00 — test nouvelle chambre: connectivité complète
 - 2026-12-21 11:19 — test dépôt nourriture: 200/200 livrées, alertes
 - 2026-12-21 11:38 — test nourrice nourrit la larve (stock -1)
+- 2026-12-21 11:57 — test cycle de vie: castes, famine, vieillissement
