@@ -16,3 +16,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 11:19 — test dépôt nourriture: 200/200 livrées, alertes
 - 2026-12-21 11:38 — test nourrice nourrit la larve (stock -1)
 - 2026-12-21 11:57 — test cycle de vie: castes, famine, vieillissement
+- 2026-12-21 12:16 — test recrutement A/B: dépôt riche/pauvre, proche/lointain
