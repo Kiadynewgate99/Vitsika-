@@ -31,3 +31,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 16:24 — temps de suite suivi: ~83 s pour 1M ticks + UI
 - 2026-12-21 16:43 — headless 100k: smoke test rapide en CI
 - 2026-12-21 17:02 — valgrind spot-check sur 100k ticks
+- 2026-12-21 17:21 — canari pile: alignement 16 vérifié par crash-test
