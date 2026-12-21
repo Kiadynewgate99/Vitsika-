@@ -12,3 +12,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 10:02 — test climat: saisons et cycle jour/nuit
 - 2026-12-21 10:21 — test flux BFS: cohérence des 4455 tuiles
 - 2026-12-21 10:40 — test creusement parallèle: 3 tuiles, 3 ouvriers
+- 2026-12-21 11:00 — test nouvelle chambre: connectivité complète
