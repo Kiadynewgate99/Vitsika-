@@ -29,3 +29,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 15:46 — non-régression: écart 0 entre livré et stock+couvain+mangé
 - 2026-12-21 16:05 — graines fixes: résultats reproductibles bit à bit
 - 2026-12-21 16:24 — temps de suite suivi: ~83 s pour 1M ticks + UI
+- 2026-12-21 16:43 — headless 100k: smoke test rapide en CI
