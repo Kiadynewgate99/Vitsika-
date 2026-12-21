@@ -41,3 +41,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 19:35 — ui_check: zones HUD et clic-drop 200 unités
 - 2026-12-21 19:54 — mesure odomètre: erreur RMS suivie en test
 - 2026-12-21 20:32 — soldats au-delà de R+4: part bornée en test
+- 2026-12-21 20:51 — santé colonie à 976 jours: seuil d'alerte test
