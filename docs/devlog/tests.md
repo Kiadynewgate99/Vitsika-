@@ -43,3 +43,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 20:32 — soldats au-delà de R+4: part bornée en test
 - 2026-12-21 20:51 — santé colonie à 976 jours: seuil d'alerte test
 - 2026-12-21 21:10 — harnais: canaris mémoire de fin de tableau
+- 2026-12-21 21:30 — test world_gen: nid (20,20), nourriture ~1900
