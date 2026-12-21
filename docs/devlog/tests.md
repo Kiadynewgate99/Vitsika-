@@ -9,3 +9,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 09:05 — test phéromones: bornes, évaporation, diffusion
 - 2026-12-21 09:24 — test diffusion symétrique 4 axes (échoue sur l'ancien code)
 - 2026-12-21 09:43 — test iso/caméra: 1600 aller-retours + clamp
+- 2026-12-21 10:02 — test climat: saisons et cycle jour/nuit
