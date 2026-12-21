@@ -26,3 +26,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-21 14:49 — harnais C: wrappers multi-registres System V
 - 2026-12-21 15:08 — shot.c: stubs SDL, composition sans fenêtre
 - 2026-12-21 15:27 — CI: build ubuntu + make test sur PR
+- 2026-12-21 15:46 — non-régression: écart 0 entre livré et stock+couvain+mangé
