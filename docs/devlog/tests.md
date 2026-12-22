@@ -59,3 +59,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 11:19 — test recrutement A/B: dépôt riche/pauvre, proche/lointain
 - 2026-12-22 11:38 — test vitesse: 300 livraisons en ~7559 ticks (6 graines)
 - 2026-12-22 12:16 — test mouvement: jamais hors grille, 0 corner-cut
+- 2026-12-22 12:35 — test congestion: max par case après pondération
