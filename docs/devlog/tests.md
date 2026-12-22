@@ -77,3 +77,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 17:21 — test chantier repris après mort du creuseur
 - 2026-12-22 17:40 — test cadavre 600 ticks puis réutilisation du slot
 - 2026-12-22 18:00 — relecture harnais: aucun UB, -Wall -Wextra propre
+- 2026-12-22 18:38 — check_rig.py : dimensions et pivot bloquants
