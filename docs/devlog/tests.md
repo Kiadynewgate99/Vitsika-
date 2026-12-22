@@ -79,3 +79,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 18:00 — relecture harnais: aucun UB, -Wall -Wextra propre
 - 2026-12-22 18:38 — check_rig.py : dimensions et pivot bloquants
 - 2026-12-22 18:57 — ui_check: zones HUD et clic-drop 200 unités
+- 2026-12-22 19:16 — mesure odomètre: erreur RMS suivie en test
