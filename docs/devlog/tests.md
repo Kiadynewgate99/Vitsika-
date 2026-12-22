@@ -62,3 +62,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 12:35 — test congestion: max par case après pondération
 - 2026-12-22 12:54 — test 1M ticks: conservation exacte de la nourriture
 - 2026-12-22 13:13 — test ui: 436/436 centres de tuiles pickés exactement
+- 2026-12-22 13:32 — test rig: 46x2 frames, alpha binaire, pivot ancré
