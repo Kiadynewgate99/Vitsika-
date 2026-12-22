@@ -82,3 +82,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 19:16 — mesure odomètre: erreur RMS suivie en test
 - 2026-12-22 19:35 — soldats au-delà de R+4: part bornée en test
 - 2026-12-22 19:54 — santé colonie à 976 jours: seuil d'alerte test
+- 2026-12-22 20:13 — harnais: canaris mémoire de fin de tableau
