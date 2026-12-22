@@ -73,3 +73,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 16:05 — valgrind spot-check sur 100k ticks
 - 2026-12-22 16:24 — canari pile: alignement 16 vérifié par crash-test
 - 2026-12-22 16:43 — test œuf de secours sous 30 individus
+- 2026-12-22 17:02 — test alarme stock plein: plus de collecte infinie
