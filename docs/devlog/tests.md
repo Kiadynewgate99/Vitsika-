@@ -70,3 +70,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 15:08 — graines fixes: résultats reproductibles bit à bit
 - 2026-12-22 15:27 — temps de suite suivi: ~83 s pour 1M ticks + UI
 - 2026-12-22 15:46 — headless 100k: smoke test rapide en CI
+- 2026-12-22 16:05 — valgrind spot-check sur 100k ticks
