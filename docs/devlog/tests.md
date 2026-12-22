@@ -67,3 +67,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 14:10 — shot.c: stubs SDL, composition sans fenêtre
 - 2026-12-22 14:30 — CI: build ubuntu + make test sur PR
 - 2026-12-22 14:49 — non-régression: écart 0 entre livré et stock+couvain+mangé
+- 2026-12-22 15:08 — graines fixes: résultats reproductibles bit à bit
