@@ -65,3 +65,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 13:32 — test rig: 46x2 frames, alpha binaire, pivot ancré
 - 2026-12-22 13:51 — harnais C: wrappers multi-registres System V
 - 2026-12-22 14:10 — shot.c: stubs SDL, composition sans fenêtre
+- 2026-12-22 14:30 — CI: build ubuntu + make test sur PR
