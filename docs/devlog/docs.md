@@ -23,3 +23,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 14:10 — doc: architecture par module, dépendances
 - 2026-12-23 14:30 — doc: conservations nourriture expliquées
 - 2026-12-23 14:49 — captures régénérées via tools/shot (20k ticks)
+- 2026-12-23 15:27 — README: liens CHANGELOG/PLAN/BENCHMARKS
