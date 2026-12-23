@@ -9,3 +9,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 09:05 — CHANGELOG: lisibilité des amas à ~1400 fourmis
 - 2026-12-23 09:24 — CHANGELOG: animation des fourmis par état
 - 2026-12-23 09:43 — CHANGELOG: creusement et vue souterraine en relief
+- 2026-12-23 10:21 — PLAN: phases R1-R5 statut vérifié par tests
