@@ -12,3 +12,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 10:21 — PLAN: phases R1-R5 statut vérifié par tests
 - 2026-12-23 10:40 — PLAN: rig P1-P5, map art MA-P1..P3 état des lieux
 - 2026-12-23 11:00 — captures: surface après le relief en bloc de terre
+- 2026-12-23 11:19 — captures: overlay phéromones nourriture/nid
