@@ -3,3 +3,4 @@
 Notes de chantier accumulées pendant le développement de la branche.
 
 - 2026-12-23 07:49 — README: section contrôles alignée sur le HUD réel
+- 2026-12-23 08:08 — README: prérequis et surcharge NASM/SDL_LIBS
