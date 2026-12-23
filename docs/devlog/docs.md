@@ -19,3 +19,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 12:54 — README: tableau des tags/releases
 - 2026-12-23 13:13 — README: badges version/build/plateforme
 - 2026-12-23 13:32 — README: roadmap R3/R4/R6/R7 mise à jour
+- 2026-12-23 13:51 — doc: conventions System V et TILE_IDX rappelées
