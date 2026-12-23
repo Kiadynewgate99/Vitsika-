@@ -29,3 +29,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 16:24 — README: contribution, branches feat/fix + PR
 - 2026-12-23 16:43 — licence MIT ajoutée à la racine
 - 2026-12-23 17:02 — benchmarks: compilation complète chronométrée
+- 2026-12-23 17:40 — benchmarks: capture headless chronométrée
