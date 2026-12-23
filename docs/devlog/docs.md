@@ -21,3 +21,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 13:32 — README: roadmap R3/R4/R6/R7 mise à jour
 - 2026-12-23 13:51 — doc: conventions System V et TILE_IDX rappelées
 - 2026-12-23 14:10 — doc: architecture par module, dépendances
+- 2026-12-23 14:30 — doc: conservations nourriture expliquées
