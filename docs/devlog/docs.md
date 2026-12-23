@@ -14,3 +14,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 11:00 — captures: surface après le relief en bloc de terre
 - 2026-12-23 11:19 — captures: overlay phéromones nourriture/nid
 - 2026-12-23 11:38 — captures: souterrain, reine couronnée visible
+- 2026-12-23 11:57 — benchmarks: protocole headless 100k/1M reproductible
