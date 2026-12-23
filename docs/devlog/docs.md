@@ -6,3 +6,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 08:08 — README: prérequis et surcharge NASM/SDL_LIBS
 - 2026-12-23 08:27 — CHANGELOG: entrée recrutement (mesures A/B)
 - 2026-12-23 08:46 — CHANGELOG: entrée plafond de population supprimé
+- 2026-12-23 09:05 — CHANGELOG: lisibilité des amas à ~1400 fourmis
