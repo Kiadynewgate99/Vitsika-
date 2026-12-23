@@ -1,0 +1,5 @@
+# Journal de développement — Documentation
+
+Notes de chantier accumulées pendant le développement de la branche.
+
+- 2026-12-23 07:49 — README: section contrôles alignée sur le HUD réel
