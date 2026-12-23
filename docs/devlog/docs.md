@@ -30,3 +30,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 16:43 — licence MIT ajoutée à la racine
 - 2026-12-23 17:02 — benchmarks: compilation complète chronométrée
 - 2026-12-23 17:40 — benchmarks: capture headless chronométrée
+- 2026-12-23 18:00 — README: population pic 1469 / stabilisation 1372
