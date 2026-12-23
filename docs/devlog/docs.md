@@ -26,3 +26,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 15:27 — README: liens CHANGELOG/PLAN/BENCHMARKS
 - 2026-12-23 15:46 — correction doc: make produit bien ./vitsika
 - 2026-12-23 16:05 — doc: nettoyée des comptes rendus intermédiaires
+- 2026-12-23 16:24 — README: contribution, branches feat/fix + PR
