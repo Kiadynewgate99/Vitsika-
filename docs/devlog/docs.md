@@ -16,3 +16,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 11:38 — captures: souterrain, reine couronnée visible
 - 2026-12-23 11:57 — benchmarks: protocole headless 100k/1M reproductible
 - 2026-12-23 12:16 — benchmarks: coût par tick selon la population
+- 2026-12-23 12:54 — README: tableau des tags/releases
