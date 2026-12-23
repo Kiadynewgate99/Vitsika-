@@ -36,3 +36,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 18:57 — PLAN: backlog souterrain et nourriture joueur
 - 2026-12-23 19:16 — README: exemples headless et tools/shot
 - 2026-12-23 19:35 — doc: limites connues (vue en coupe, boutons grisés)
+- 2026-12-23 20:13 — captures: HUD complet jour 20, printemps
