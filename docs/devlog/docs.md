@@ -25,3 +25,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 14:49 — captures régénérées via tools/shot (20k ticks)
 - 2026-12-23 15:27 — README: liens CHANGELOG/PLAN/BENCHMARKS
 - 2026-12-23 15:46 — correction doc: make produit bien ./vitsika
+- 2026-12-23 16:05 — doc: nettoyée des comptes rendus intermédiaires
