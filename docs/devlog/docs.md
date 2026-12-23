@@ -34,3 +34,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 18:19 — doc: ordre des merges et numérotation des tags
 - 2026-12-23 18:38 — CHANGELOG: regroupement par thème (moteur/UI)
 - 2026-12-23 18:57 — PLAN: backlog souterrain et nourriture joueur
+- 2026-12-23 19:16 — README: exemples headless et tools/shot
