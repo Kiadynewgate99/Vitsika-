@@ -33,3 +33,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 18:00 — README: population pic 1469 / stabilisation 1372
 - 2026-12-23 18:19 — doc: ordre des merges et numérotation des tags
 - 2026-12-23 18:38 — CHANGELOG: regroupement par thème (moteur/UI)
+- 2026-12-23 18:57 — PLAN: backlog souterrain et nourriture joueur
