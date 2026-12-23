@@ -8,3 +8,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 08:46 — CHANGELOG: entrée plafond de population supprimé
 - 2026-12-23 09:05 — CHANGELOG: lisibilité des amas à ~1400 fourmis
 - 2026-12-23 09:24 — CHANGELOG: animation des fourmis par état
+- 2026-12-23 09:43 — CHANGELOG: creusement et vue souterraine en relief
