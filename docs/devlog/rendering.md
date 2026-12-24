@@ -82,3 +82,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-20 20:51 — anti-aliasing police: seuils de couverture revus
 - 2026-12-20 21:10 — pré-rendu monde invalide seulement si creusement
 - 2026-12-20 21:30 — sous-sol: terre pleine hors galeries/chambres
+- 2026-12-24 07:26 — relief par champ de hauteurs: interpolation bilinéaire fourmis
