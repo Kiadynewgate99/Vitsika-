@@ -82,3 +82,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 21:30 — sélection de direction: monotone avec la piste
 - 2026-12-24 07:00 — saturation phéromone PHERO_MAX: clamp testé
 - 2026-12-24 07:26 — biais retour nid (gradient Manhattan): re-mesure
+- 2026-12-24 07:53 — test jamais > 11 ticks sans centre de case: vert
