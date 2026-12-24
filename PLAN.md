@@ -233,3 +233,83 @@ Le projet est terminé quand, simultanément :
 10. couche souterraine + overlay phéromones
 11. équilibrage + reproduction/`MAX_ANTS`
 12. finition, doc, tag v1.0
+
+---
+
+# Redéfinition du rig des fourmis (atlas « Ant Rig 2D pixel art »)
+
+| Phase | Contenu | État |
+|-------|---------|------|
+| **P0** | Pipeline d'assets : atlas -> 46 cadres nettoyés, échelle jeu, palette partagée, 2 banques (ouvrière sombre / soldat rouge), pivot au sol, table d'animations (`assets/ants.inc`), `make test` vérifie le rig ; affichage de la frame idle miroir à la place des 3 points | **fait** |
+| P1 | Moteur d'animation : horloge par fourmi, état -> animation (idle à l'arrêt/chargement, walk, run quand elle retourne au nid, carry si elle porte), fps de `ants.inc` | à faire |
+| P2 | Orientation : 8 caps iso (miroir + frames *turn* pour face/dos), transition de cap sur 2-3 frames | à faire |
+| P3 | Événements : naissance, *hurt*, *die* (cadavre qui reste N ticks), *attack* (soldats vs prédateurs, quand ils existent) | à faire |
+| P4 | Castes : reine (*special* 0 couronne, abdomen *special* 2) dans la vue souterraine, mâle/ailée éventuel, remap de palette par banque | à faire |
+| P5 | Perf/qualité : tri par profondeur, ombre portée, zoom caméra x2, blit rapide (pas de test alpha par pixel) | à faire |
+
+Régénérer : `python3 tools/gen_ants.py` (atlas dans `assets/ant_atlas.png`). Paramètres en tête du script :
+`SCALE`, `NCOLORS`, découpage des panneaux.
+
+---
+
+# Map art (cible : vue en coupe de la maquette « Colonie de fourmis en pleine activité »)
+
+| Phase | Contenu | État |
+|-------|---------|------|
+| **MA-P1** | Surface en bloc de terre (champ de hauteurs) : colonnes avec parois stratifiées, sable/roche/végétation, chambres et tunnels creusés en cuvettes visibles, dalle de terre sous le bord de la carte ; fourmis, nourriture et marqueurs posés sur le relief (interpolation bilinéaire) | **fait** |
+| **MA-P2** | Décor généré (`tools/gen_decor.py`) : monticule d'entrée, 3 rochers, 2 buissons, touffes et cailloux, 3 tailles de tas de graines (dynamiques), œufs et grains dans les chambres, reine couronnée visible dans sa cuvette | **fait** |
+| **MA-P3 (partiel)** | Matière : terrain texturé par pixel en coordonnées monde (`tools/gen_terrain.py` : grain, taches, strates, rampes de couleur) -> plus aucun aplat par case ; parois à strates, liseré de lumière, occlusion au pied ; ombres sous les fourmis ; décor plus dense (fleurs) | **fait** |
+| MA-P3b | Lumière dynamique : ombrage par face selon l'heure, lueur des chambres | à faire |
+| MA-P4 | Tunnels en galeries (voûte, profondeur variable), tri de profondeur des fourmis derrière les parois | à faire |
+| MA-P5 | Cycle jour/nuit, saisons (teinte), eau | à faire |
+
+Limites de MA-P1 : les fourmis sont dessinées après le terrain, donc une fourmi au fond d'une cuvette peut
+passer devant la paroi qui devrait la cacher (corrigé en MA-P4).
+
+---
+
+# Réalisme : un vrai système de colonie (conditions réelles)
+
+| Phase | Contenu | État |
+|-------|---------|------|
+| **R1** | Biologie de base : climat (saison + heure -> température), faim individuelle et repas pris dans le stock, métabolisme et vieillissement ralentis au froid, orientation par intégration de trajet **avec erreur d'odomètre** (plus de position du nid connue de toute fourmi), reconnaissance du nid à 3 cases, répartition des tâches par âge (nourrices / fouilleuses), couvain réel (œuf -> larve -> nymphe -> adulte) nourri par les nourrices, la reine pond selon température et réserves, mort de faim, champs de flux (BFS) pour circuler dans le nid | **fait** |
+| **R2** | Recrutement : dépôt proportionnel à la qualité de la source et décroissant avec la distance, évaporation selon la température, choix quadratique saturant, éclaireuses qui ignorent parfois la piste. Le code était déjà dans l'arbre de travail ; réglages revus par mesure A/B (`PHERO_WEIGHT_SHIFT` 9->7, évaporation 1/128 -> 1/512) : +28 % de livraisons sur la carte normale, +39 % avec une source unique éloignée, 300 livraisons en 10 460 ticks au lieu de 14 856 | **fait** |
+| R3 | Nécrophorie : cadavres (frames *die*), transport vers un dépotoir, hygiène du nid | à faire |
+| R4 | Prédateurs et alarme : araignée / fourmilion, phéromone d'alarme, soldats qui défendent (frames *attack* / *hurt*) | à faire |
+| **R5** | Creusement : tous les 256 ticks la colonie vérifie son espace (stock >= 75 % ou couvain >= 75 %), choisit la case de roche libre la plus proche du centre de la chambre concernée, un ouvrier oisif la creuse (900 ticks, animation d'attaque), la case rejoint la chambre ; capacité du stock = 50 par case (12 cases au départ -> 600), couvain 7 par case ; événement dans le journal ; monde reconstruit | **fait** |
+| **MA-souterrain** | Vue isométrique du souterrain : surface retirée, roche = terre pleine stratifiée, galeries et chambres creusées en relief, seules les fourmis dans le nid visibles | **fait** |
+| R6 | Météo : pluie, humidité, canicule | à faire |
+| R7 | Colonies rivales, raids | à faire |
+
+---
+
+# Rig des fourmis (atlas) — animation
+
+| Phase | Contenu | État |
+|-------|---------|------|
+| P0 | Pipeline d'assets, banques ouvrière / soldat | fait |
+| **P1** | Animation par état : repos (5 frames, horloge murale), marche (8), course vers le nid (7), portage d'une charge (4), reine couronnée ; cycle de jambes sur l'horloge propre de chaque fourmi, phase décalée par indice | **fait** |
+| P2 | 8 caps isométriques avec frames *turn* (face / dos) | à faire |
+| **P3 (partiel)** | Mort : les cadavres restent 600 ticks et jouent les 4 frames *die* ; *hurt* / *attack* en attente des prédateurs (R4) | partiel |
+| P4 | Reine : pondeuse (abdomen *special* 2), mâles | à faire |
+| P5 | Perf : blit sans test alpha par pixel, zoom | à faire |
+
+---
+
+## R5b — creusement parallèle, galeries, nouvelles chambres, logement (état vérifié)
+Déjà présent dans l'arbre de travail (non écrit pendant cette conversation), vérifié par la suite de tests :
+file de chantiers (`DIG_QUEUE_MAX` 96, `MAX_JOBS` 4 ouvriers en parallèle), nouvelle chambre sur un site de roche libre
+de 7x7 reliée au tunnel le plus proche (x puis y), chambres de stockage, de couvain et **pièces d'habitation**
+(`U_ROOM`, 10 fourmis par case ; sans logement la reine ne pond plus). Tests : 3 cases creusées avec jusqu'à 3 ouvriers
+simultanés, nouvelle chambre = 4 galeries + 7 cases, tout connecté ; sur 976 jours 63 cases creusées, stock 2 550,
+logement 1 750.
+
+---
+
+## NF — nourriture déposée par le joueur et transport organisé
+| Élément | État |
+|---------|------|
+| Outil **Nourrir** (bouton + clic gauche sur la carte, clic droit pour quitter) : pile de 200 unités sur 3x3 cases, curseur translucide, choix de la case sous le curseur avec le relief (`pick_tile`) | fait |
+| Perception : odeur de la pile jusqu'à 2 cases (niveaux 3/2/1) ; événements « repérée après N ticks », « tout est rentré en N ticks » ; panneau de suivi (rentrée / au sol / porteuses) ; compteur au-dessus du tas | fait |
+| Recrutement : alerte du nid quand la nourriture déposée rentre ; les butineuses **et les nourrices sans tâche** sortent ; les pistes (dépôt x3, sans diffusion, évaporation 1/1024, choix monotone) guident les suivantes | fait |
+| Nourriture naturelle limitante (saisons, rareté) | à faire |
