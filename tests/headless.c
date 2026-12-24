@@ -34,6 +34,8 @@
 
 #define ST_SEARCH 0
 #define ST_IDLE 4
+#define EVT_DEATH 3
+#define EVT_FOOD_LOW 4
 #define ST_GO_BROOD 7
 #define ST_WORK 8
 #define ST_GO_EAT 9
@@ -915,6 +917,17 @@ static void test_layers(void)
     for (int i = 1; i < INIT_ANTS; i++)
         if (a[i].caste == CASTE_SOLDIER)
             CHECK(a[i].layer == 0, "soldier %d spawns underground (layer=%d)", i, a[i].layer);
+    /* journal events: a forced death and an empty store must both be pushed */
+    a[1].age = a[1].lifespan;
+    sim_tick_all();
+    CHECK(!a[1].alive, "ant 1 should have died of old age");
+    int saw_death = 0, saw_low = 0;
+    for (int k = 0; k < 3; k++) {
+        if (evt_log[k * 2] == EVT_DEATH) saw_death = 1;
+        if (evt_log[k * 2] == EVT_FOOD_LOW) saw_low = 1;
+    }
+    CHECK(saw_death, "EVT_DEATH never pushed");
+    CHECK(saw_low, "EVT_FOOD_LOW never pushed (store=%d cap=%d)", food_stored, store_cap);
     int saw_search_surface = 0;
     for (int t = 1; t <= 30000; t++) {
         sim_tick_all();
