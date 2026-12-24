@@ -88,3 +88,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-24 09:13 — mesure A/B recrutement piste: carte normale, 30k ticks
 - 2026-12-24 09:40 — mesure A/B source unique à 14 cases, 12k ticks
 - 2026-12-24 10:06 — durée de vie aléatoire par fourmi: test de désynchronisation
+- 2026-12-24 10:33 — cap validé au centre de case (dir_open): relecture ABI pile
