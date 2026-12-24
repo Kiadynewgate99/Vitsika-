@@ -64,11 +64,9 @@
 #define ST_RETURN 2
 #define ST_UNLOAD 3
 #define ENERGY_MAX 900
-#define REPRO_COST 4
 #define CASTE_WORKER 0
 #define CASTE_SOLDIER 1
 #define CASTE_QUEEN 2
-#define LARVA_TICKS 128
 #define SOLDIER_EVERY 6
 #define PATROL_R 5
 #define QUEEN_TX 13

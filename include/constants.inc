@@ -117,16 +117,12 @@
 %define CASTE_QUEEN   2
 
 ; Colony life cycle
-%define LARVA_TICKS   128          ; one larva matures every LARVA_TICKS ticks (power of 2)
 %define SOLDIER_EVERY 6            ; every 6th adult born is a soldier
 %define PATROL_R      5            ; soldiers stay within this Manhattan radius of the nest
 %define QUEEN_TX      13           ; queen chamber centre (see gen_underground)
 %define QUEEN_TY      13
 %define DAY_TICKS     1024         ; one in-game day (power of 2)
-%define UPKEEP_DIV    8            ; each day the colony eats ant_alive/UPKEEP_DIV stored food
 %define RESCUE_POP    30           ; below this the queen lays one free larva per day
-%define FOOD_CAP      600          ; stored food that reads as 100% in the HUD
-%define HOME_BIAS     60           ; path-integration pull towards the nest while returning
 
 ; Event log codes (engine -> HUD)
 %define EVT_NONE      0
@@ -144,7 +140,6 @@
 
 %define ENERGY_MAX    900
 %define MAX_AGE       90000        ; ticks lived
-%define REPRO_COST    4            ; food units spent per new worker
 ; Pheromone field resolution: 16-bit fixed point (scale 64).
 ; A logical deposit of 10/26 becomes 640/1664, so the per-tick
 ; evaporation (127/128) stays meaningful for small trails.
@@ -155,7 +150,7 @@
 %define PHERO_WEIGHT_SHIFT 8
 %define PHERO_QMAX    8          ; richness levels of a food source
 %define PHERO_DECAY_STEPS 64     ; steps at which a returning ant lays half as much
-%define EXPLORER_ODDS 16          ; 1 decision in 8 ignores the trail (scouting)
+%define EXPLORER_ODDS 16          ; 1 decision in 16 ignores the trail (scouting)
 
 ; UI actions (buttons)
 %define BTN_NONE      0
@@ -168,7 +163,6 @@
 %define BTN_FEED      9          ; tool: drop food on the map
 %define BTN_PANEL     7          ; toolbar: show/hide the Colonie panel
 %define BTN_PCLOSE    8          ; the X of the Colonie panel
-%define BTN_FEED      9          ; tool: drop food on the map
 %define NUM_BUTTONS   13
 
 ; SDL constants actually used
