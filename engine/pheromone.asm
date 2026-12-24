@@ -159,9 +159,13 @@ diffuse_field:
     push r15
     mov r15d, 0                 ; field 0=food 1=nest
 .field:
-    test r15d, r15d
-    jz .skipf                   ; the food trail does not diffuse: it stays a narrow lane
-    lea rbx, [phero_food]
+    cmp r15d, 1
+    je .do_field
+    mov eax, [sim_ticks]          ; the food trail diffuses slowly (every 32 ticks):
+    and eax, 31                   ; fast enough to be symmetric, slow enough to stay a lane
+    jnz .next_field
+.do_field:
+    lea rbx, [phero_food]         ; both fields diffuse (double buffer, no directional bias)
     lea r12, [phero_nest]
     cmp r15d, 1
     cmove rbx, r12
@@ -250,7 +254,7 @@ diffuse_field:
     mov rdi, rbx
     mov ecx, GRID_CELLS
     rep movsw
-.skipf:
+.next_field:
     inc r15d
     cmp r15d, 2
     jb .field

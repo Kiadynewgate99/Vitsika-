@@ -391,12 +391,13 @@ static void test_pheromones(void)
           "evaporation unexpected: %d", phero_food[820]);
 
     phero_clear();
-    sim_ticks = 8;               /* diffusion tick */
+    sim_ticks = 32;              /* diffusion tick for both fields (food: every 32) */
     phero_deposit_food(820, 30000);
     phero_deposit_nest(820, 30000);
     phero_tick();
     int neighbor = 819;
-    CHECK(phero_food[neighbor] == 0, "the food trail must stay narrow: it must not diffuse (neighbour %d)", phero_food[neighbor]);
+    CHECK(phero_food[neighbor] > 0, "food pheromone did not diffuse (neighbour %d)", phero_food[neighbor]);
+    CHECK(phero_food[neighbor] < phero_food[820], "diffusion must attenuate away from the deposit");
     CHECK(phero_nest[neighbor] > 0, "nest pheromone did not diffuse");
     for (int i = 0; i < GRID_CELLS; i++) {
         CHECK(phero_food[i] <= PHERO_MAX && phero_nest[i] <= PHERO_MAX,
@@ -455,7 +456,7 @@ static void test_diffusion_symmetry(void)
      * (The old in-place pass drifted towards the bottom-right.) */
     phero_clear();
     const int cx = 20, cy = 20, c = cy * GRID_W + cx;
-    phero_deposit_nest(c, 60000);          /* the nest odour diffuses (the food trail deliberately does not) */
+    phero_deposit_nest(c, 60000);          /* both fields diffuse through the double buffer */
     for (int round = 1; round <= 5; round++) {
         sim_ticks = round * 8;           /* diffusion happens on multiples of 8 */
         phero_tick();
@@ -473,6 +474,22 @@ static void test_diffusion_symmetry(void)
         }
     }
     CHECK(spread > 20, "diffusion barely spread (%d cells)", spread);
+
+    /* the food trail field must diffuse symmetrically too (every 32 ticks) */
+    phero_clear();
+    phero_deposit_food(c, 60000);
+    for (int round = 1; round <= 5; round++) { sim_ticks = round * 32; phero_tick(); }
+    int spread_f = 0;
+    for (int dy = -6; dy <= 6; dy++) for (int dx = -6; dx <= 6; dx++) {
+        int v  = phero_food[(cy + dy) * GRID_W + cx + dx];
+        int mx = phero_food[(cy + dy) * GRID_W + cx - dx];
+        int my = phero_food[(cy - dy) * GRID_W + cx + dx];
+        int tr = phero_food[(cy + dx) * GRID_W + cx + dy];
+        CHECK(v == mx && v == my && v == tr, "food diffusion asymmetric at (%+d,%+d)", dx, dy);
+        if (v > 0) spread_f++;
+    }
+    CHECK(spread_f > 20, "food diffusion barely spread (%d cells)", spread_f);
+    printf("   food diffusion: %d cells reached, 4-fold symmetric\n", spread_f);
     check_guards("diffusion");
     printf("ok diffusion_symmetry: 5 passes, %d cells reached, 4-fold symmetric\n", spread);
 }
