@@ -48,6 +48,7 @@ extern occ
 extern patrol_r
 extern occ_update
 extern corpse_push
+extern store_cap
 extern food_mark
 extern scent
 extern scent_player
@@ -129,6 +130,30 @@ sim_tick_all:
     call dig_plan
     call ant_tick_all
     call env_tick
+    ; low-store alert: fires once when the store drops under 1/8 of capacity,
+    ; re-arms only after it recovers past 1/2 (no per-tick spam)
+    mov eax, [store_cap]
+    test eax, eax
+    jz .no_low
+    mov ecx, [food_stored]
+    mov edx, ecx
+    shl edx, 1
+    cmp edx, eax
+    jbe .chk_low
+    mov dword [food_low_flag], 0
+    jmp .no_low
+.chk_low:
+    cmp dword [food_low_flag], 0
+    jne .no_low
+    mov edx, ecx
+    shl edx, 3
+    cmp edx, eax
+    jae .no_low
+    mov dword [food_low_flag], 1
+    mov edi, EVT_FOOD_LOW
+    mov esi, ecx
+    call evt_push
+.no_low:
     ; once per in-game day, snapshot the delivery rate for the HUD
     mov eax, [sim_ticks]
     test eax, DAY_TICKS-1
@@ -726,6 +751,9 @@ ant_step:
     call dig_abort                  ; the job waits for another worker
 .not_digger:
     inc dword [ant_deaths]
+    mov edi, EVT_DEATH
+    mov esi, [rbx+ANT.caste]
+    call evt_push
     cmp dword [rbx+ANT.hunger], HUNGER_MAX
     jb .not_starved
     inc dword [ant_starved]

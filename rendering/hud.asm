@@ -172,6 +172,7 @@ s_dot:        db ".", 0
 s_deg:        db " °C", 0
 s_minus:      db "-", 0
 s_ev_larva:   db "Une larve est morte de faim.", 0
+s_ev_death:   db "Une fourmi est morte.", 0
 s_ev_dug_s:   db "Le nid s'agrandit : nouvelle case de stockage.", 0
 s_ev_dug_b:   db "Le nid s'agrandit : nouvelle case de couvain.", 0
 s_st_dug:     db "Cases creusées", 0
@@ -1605,6 +1606,8 @@ draw_event_log:
     je .low
     cmp r12d, EVT_LARVA_DIED
     je .larva_died
+    cmp r12d, EVT_DEATH
+    je .death
     cmp r12d, EVT_DUG
     je .dug
     cmp r12d, EVT_DROP
@@ -1689,6 +1692,19 @@ draw_event_log:
     lea rdx, [s_ev_larva]
     mov ecx, 1
     mov r8d, C_WARN
+    call draw_text_t
+    jmp .next
+.death:
+    mov edi, 12
+    mov esi, r14d
+    mov edx, ICON_ANT
+    mov ecx, 1
+    call draw_icon
+    mov edi, 44
+    lea esi, [r14+4]
+    lea rdx, [s_ev_death]
+    mov ecx, 1
+    mov r8d, C_TEXT
     call draw_text_t
     jmp .next
 .src:
