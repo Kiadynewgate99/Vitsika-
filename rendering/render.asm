@@ -35,6 +35,8 @@ extern ants
 extern ant_count
 extern terrain
 extern food_qty
+extern food_kind
+extern rain_level
 extern under_tiles
 extern phero_food
 extern phero_nest
@@ -1079,6 +1081,51 @@ blit_view:
     ret
 
 ; ===============================================================
+; draw_rain() : deterministic rain streaks (surface view only)
+; ===============================================================
+draw_rain:
+    push rbx
+    push r12
+    push r13
+    cmp dword [rain_level], 0
+    jle .done
+    mov r12d, [rain_level]
+    shl r12d, 6                      ; streaks: 64 per level
+    xor ebx, ebx
+.loop:
+    cmp ebx, r12d
+    jae .done
+    mov eax, ebx
+    imul eax, 73
+    mov ecx, [sim_ticks]
+    imul ecx, 7
+    add eax, ecx
+    xor edx, edx
+    mov ecx, VIEW_W
+    div ecx
+    mov edi, edx
+    mov eax, ebx
+    imul eax, 137
+    mov ecx, [sim_ticks]
+    imul ecx, 11
+    add eax, ecx
+    xor edx, edx
+    mov ecx, VIEW_H
+    div ecx
+    mov esi, edx
+    mov edx, 1
+    mov ecx, 7
+    mov r8d, RGB(165,190,215)
+    call fill_rect_screen
+    inc ebx
+    jmp .loop
+.done:
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+; ===============================================================
 ; draw_food() : dynamic food markers (surface view)
 ; ===============================================================
 draw_food:
@@ -1094,6 +1141,7 @@ draw_food:
     mov eax, r13d
     imul eax, GRID_W
     add eax, r12d
+    mov r14d, eax                  ; tile index (sprite kind lookup)
     lea rcx, [food_qty]
     movzx ebx, byte [rcx+rax]
     test ebx, ebx
@@ -1124,6 +1172,14 @@ draw_food:
     jge .next
     mov edi, eax
     lea esi, [rdx+5]
+    lea rcx, [food_kind]
+    movzx ecx, byte [rcx+r14]
+    cmp ecx, FK_INSECT
+    je .spr_insect
+    cmp ecx, FK_CARCASS
+    je .spr_carcass
+    cmp ecx, FK_FRUIT
+    je .spr_fruit
     mov edx, DECOR_SEEDS_S
     cmp ebx, 40
     jb .pile
@@ -1131,6 +1187,15 @@ draw_food:
     cmp ebx, 120
     jb .pile
     mov edx, DECOR_SEEDS_L
+    jmp .pile
+.spr_insect:
+    mov edx, DECOR_INSECT
+    jmp .pile
+.spr_carcass:
+    mov edx, DECOR_CARCASS
+    jmp .pile
+.spr_fruit:
+    mov edx, DECOR_FRUIT
 .pile:
     lea rcx, [screen_buf]
     mov r8d, WIN_W
@@ -1982,6 +2047,7 @@ render_compose:
     call draw_phero_overlay
 .no_phero:
     call draw_food
+    call draw_rain
 .ants_only:
     call draw_ants
     call draw_drop_marker

@@ -33,6 +33,7 @@ extern build_flows
 extern dir_dx8
 extern dir_dy8
 extern dir_open
+extern rain_level
 
 global air_temp
 global forage_ok
@@ -82,6 +83,10 @@ global queen_tick
 global brood_add
 global flow_build
 global flow_dir
+global calendar_day
+global season_of_day
+global season_index
+global day_in_season
 
 struc BR
     .stage  resd 1       ; 0 empty, 1 egg, 2 larva, 3 pupa
@@ -878,8 +883,47 @@ occ_update:
     mov [patrol_r], eax
     ret
 
+; ---------------------------------------------------------------
+; Calendar helpers (single source of truth for day/season math).
+; calendar_day() -> eax = 0-based day index (sim_ticks / DAY_TICKS)
+; season_of_day(edi = day) -> eax = 0..3 (spring, summer, autumn, winter)
+; season_index() -> eax = current season
+; day_in_season() -> eax = 1..SEASON_DAYS (day within the current season)
+; ---------------------------------------------------------------
+calendar_day:
+    mov eax, [sim_ticks]
+    shr eax, 10
+    ret
+
+season_of_day:
+    mov eax, edi
+    xor edx, edx
+    mov ecx, SEASON_DAYS
+    div ecx
+    and eax, 3
+    ret
+
+season_index:
+    sub rsp, 8
+    call calendar_day
+    mov edi, eax
+    call season_of_day
+    add rsp, 8
+    ret
+
+day_in_season:
+    mov eax, [sim_ticks]
+    shr eax, 10
+    xor edx, edx
+    mov ecx, SEASON_DAYS
+    div ecx
+    mov eax, edx
+    inc eax
+    ret
+
 ; climate_update(): air temperature from season + time of day (every 64
 ; ticks), metabolic rate, and whether foraging is possible right now.
+; Rain cools the air and stops surface foraging.
 climate_update:
     mov eax, [sim_ticks]
     test eax, 63
@@ -888,7 +932,7 @@ climate_update:
     shr ecx, 10                      ; day
     mov eax, ecx
     xor edx, edx
-    mov r8d, 30
+    mov r8d, SEASON_DAYS
     div r8d
     and eax, 3                       ; season
     lea rdx, [season_base]
@@ -899,6 +943,10 @@ climate_update:
     lea rdx, [diurnal]
     movsx eax, byte [rdx+rax]
     add eax, r9d
+    cmp dword [rain_level], 0        ; rain cools the air
+    jle .no_rain_cool
+    sub eax, 4
+.no_rain_cool:
     mov [air_temp], eax
     mov dword [metab_mask], 63       ; cold: slow metabolism
     cmp eax, 10
@@ -909,6 +957,8 @@ climate_update:
     mov dword [metab_mask], 15       ; warm: fast metabolism
 .flags:
     xor ecx, ecx
+    cmp dword [rain_level], 0        ; nobody forages on the surface while it rains
+    jg .set
     cmp dword [air_temp], FORAGE_MIN_T
     jl .set
     mov eax, [store_cap]

@@ -8,6 +8,13 @@ default rel
 
 extern terrain
 extern food_qty
+extern food_kind
+extern food_decay
+extern food_spoiled
+extern weather_reset
+extern season_index
+extern air_temp
+extern rain_level
 extern under_tiles
 extern phero_clear
 extern rng_below
@@ -39,14 +46,22 @@ global gen_world
 global food_timer
 global env_tick
 global spawn_food_cluster
+global spawn_food_source
+global spawn_food_pick
+global food_rot_tick
 global count_food_total
 global count_brood
 
 section .bss
 food_timer: resd 1
+rot_last:   resd 1
 
 section .rodata
 regen_interval: dd 300, 240, 600, 0      ; spring, summer, autumn, winter (ticks between new sources)
+; rot evaluations (one every 64 ticks) per unit lost, by food kind:
+rot_interval: db 255, 32, 6, 12, 4, 255  ; none, seeds, insect, carcass, fruit, pile
+; seasonal source cutoffs (seeds / insect / carcass, else fruit), per cent:
+kind_cutoffs: dd 50, 70, 80,  35, 65, 80,  45, 60, 85,  70, 85, 100
 section .text
 
 ; ---------------------------------------------------------------
@@ -67,9 +82,12 @@ gen_world:
     mov dword [ant_deaths], 0
     mov dword [food_spent], 0
     mov dword [food_eaten], 0
+    mov dword [food_spoiled], 0
     mov dword [free_larvae], 0
     mov dword [ants_born], 0
     mov dword [food_timer], 240
+    mov dword [rot_last], 0
+    call weather_reset
 
     ; --- terrain -------------------------------------------------
     lea rbx, [terrain]
@@ -137,9 +155,15 @@ gen_world:
     mov byte [rbx+rax], T_NEST
 
     ; --- food ------------------------------------------------------
-    lea rdi, [food_qty]
     xor eax, eax
     mov ecx, GRID_CELLS
+    lea rdi, [food_qty]
+    rep stosb                         ; clear quantities, kinds and rot timers
+    mov ecx, GRID_CELLS
+    lea rdi, [food_kind]
+    rep stosb
+    mov ecx, GRID_CELLS
+    lea rdi, [food_decay]
     rep stosb
     mov edi, 3
     call spawn_food_clusters_n
@@ -167,21 +191,81 @@ spawn_food_clusters_n:
     push rbx
     mov ebx, edi
 .loop:
-    call spawn_food_cluster
+    call spawn_food_pick
     dec ebx
     jnz .loop
     pop rbx
     ret
 
 ; ---------------------------------------------------------------
-; spawn_food_cluster() : one 3x3-ish source far from the nest
+; spawn_food_cluster() : compatibility wrapper (seed patch)
+; spawn_food_source(edi = kind) -> eax = kind actually placed (or requested)
+; One source far from the nest; shape/quantity by kind:
+;   seeds 3x3 (75% filled) 50..119, insect 2 tiles 15..35,
+;   carcass 3x2 80..140, fruit 2x2 (75%) 30..60.
+; Locals at [rsp] kind, +4 x0, +8 x1, +12 y0, +16 y1, +20 pass%, +24 qbase, +28 qrange
 ; ---------------------------------------------------------------
 spawn_food_cluster:
+    push rbx
+    mov edi, FK_SEEDS
+    call spawn_food_source
+    pop rbx
+    ret
+
+spawn_food_source:
     push rbx
     push r12
     push r13
     push r14
     push r15
+    sub rsp, 32
+    mov [rsp], edi
+    cmp edi, FK_INSECT
+    je .set_insect
+    cmp edi, FK_CARCASS
+    je .set_carcass
+    cmp edi, FK_FRUIT
+    je .set_fruit
+    ; seeds (default)
+    mov dword [rsp], FK_SEEDS
+    mov dword [rsp+4], -1
+    mov dword [rsp+8], 1
+    mov dword [rsp+12], -1
+    mov dword [rsp+16], 1
+    mov dword [rsp+20], 75
+    mov dword [rsp+24], 50
+    mov dword [rsp+28], 70
+    jmp .shape_ok
+.set_insect:
+    mov dword [rsp], FK_INSECT
+    mov dword [rsp+4], -1
+    mov dword [rsp+8], 0
+    mov dword [rsp+12], 0
+    mov dword [rsp+16], 0
+    mov dword [rsp+20], 100
+    mov dword [rsp+24], 15
+    mov dword [rsp+28], 21
+    jmp .shape_ok
+.set_carcass:
+    mov dword [rsp], FK_CARCASS
+    mov dword [rsp+4], -1
+    mov dword [rsp+8], 1
+    mov dword [rsp+12], 0
+    mov dword [rsp+16], 1
+    mov dword [rsp+20], 100
+    mov dword [rsp+24], 80
+    mov dword [rsp+28], 61
+    jmp .shape_ok
+.set_fruit:
+    mov dword [rsp], FK_FRUIT
+    mov dword [rsp+4], -1
+    mov dword [rsp+8], 0
+    mov dword [rsp+12], -1
+    mov dword [rsp+16], 0
+    mov dword [rsp+20], 75
+    mov dword [rsp+24], 30
+    mov dword [rsp+28], 31
+.shape_ok:
     mov r15d, 60                ; attempts
 .try:
     mov edi, 36
@@ -210,10 +294,10 @@ spawn_food_cluster:
     jnz .try
     jmp .done
 .place:
-    ; carve a small clearing and seed a 3x3 patch (skip some cells)
-    mov r12d, -1                ; dy
+    ; carve a small clearing and fill the kind's footprint
+    mov r12d, [rsp+12]          ; dy = y0
 .dy:
-    mov ebx, -1                 ; dx
+    mov ebx, [rsp+4]            ; dx = x0
 .dx:
     mov eax, r13d
     add eax, ebx
@@ -232,15 +316,13 @@ spawn_food_cluster:
     TILE_IDX rax, r8, r9
     lea rcx, [terrain]
     mov byte [rcx+rax], T_GRASS
-    ; ~75% of patch cells actually hold food (px/py recomputed from
-    ; preserved regs r13/r14/ebx/r12 after the rng calls)
     mov edi, 100
     call rng_below
-    cmp eax, 75
+    cmp eax, [rsp+20]           ; pass% of cells hold food
     jae .next
-    mov edi, 70
+    mov edi, [rsp+28]
     call rng_below
-    add eax, 50                 ; qty 50..119
+    add eax, [rsp+24]           ; qty in the kind's range
     mov r10d, eax               ; keep qty: TILE_IDX below overwrites rax
     mov r8d, r13d
     add r8d, ebx
@@ -255,16 +337,64 @@ spawn_food_cluster:
     mov edx, 255
 .qty_ok:
     mov [rcx+rax], dl
+    mov edx, [rsp]
+    lea rcx, [food_kind]
+    mov [rcx+rax], dl
+    lea rcx, [rot_interval]
+    movzx edx, byte [rcx+rdx]
+    lea rcx, [food_decay]
+    mov [rcx+rax], dl
 .next:
     inc ebx
-    cmp ebx, 2
+    cmp ebx, [rsp+8]
     jle .dx
     inc r12d
-    cmp r12d, 1
+    cmp r12d, [rsp+16]
     jle .dy
 .done:
+    mov eax, [rsp]
+    add rsp, 32
     pop r15
     pop r14
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+; ---------------------------------------------------------------
+; spawn_food_pick() -> eax = kind placed. Seasonal weighted choice.
+; ---------------------------------------------------------------
+spawn_food_pick:
+    push rbx
+    push r12
+    push r13
+    call season_index
+    lea rdx, [kind_cutoffs]
+    lea ecx, [rax+rax*2]
+    shl ecx, 2                   ; season * 12 bytes
+    mov r12d, [rdx+rcx]
+    mov ebx, [rdx+rcx+4]
+    mov r13d, [rdx+rcx+8]
+    mov edi, 100
+    call rng_below
+    cmp eax, r12d
+    jb .w_seeds
+    cmp eax, ebx
+    jb .w_insect
+    cmp eax, r13d
+    jb .w_carcass
+    mov edi, FK_FRUIT
+    jmp .w_go
+.w_seeds:
+    mov edi, FK_SEEDS
+    jmp .w_go
+.w_insect:
+    mov edi, FK_INSECT
+    jmp .w_go
+.w_carcass:
+    mov edi, FK_CARCASS
+.w_go:
+    call spawn_food_source
     pop r13
     pop r12
     pop rbx
@@ -344,11 +474,94 @@ count_food_total:
     ret
 
 ; ---------------------------------------------------------------
+; food_rot_tick() : natural food rots. Called once per 64 ticks (see
+; env_tick). Each tile's decay countdown drops by a weather/season step
+; (frozen when cold, faster when hot or raining); at zero one unit is
+; lost to food_spoiled and the countdown restarts at the kind's interval.
+; Player piles (FK_PILE) never rot.
+; ---------------------------------------------------------------
+food_rot_tick:
+    push rbx
+    push r12
+    push r13
+    mov r12d, 1                    ; decay step per evaluation
+    cmp dword [air_temp], 2
+    jle .done                      ; frozen: preserved
+    cmp dword [rain_level], 0
+    jle .hot
+    inc r12d
+.hot:
+    cmp dword [air_temp], 26
+    jl .scan
+    inc r12d
+.scan:
+    xor ebx, ebx
+.loop:
+    cmp ebx, GRID_CELLS
+    jae .done
+    lea rax, [food_qty]
+    movzx ecx, byte [rax+rbx]
+    test ecx, ecx
+    jnz .have
+    lea rax, [food_kind]
+    mov byte [rax+rbx], 0
+    lea rax, [food_decay]
+    mov byte [rax+rbx], 0
+    jmp .next
+.have:
+    lea rax, [food_kind]
+    movzx ecx, byte [rax+rbx]
+    cmp ecx, FK_SEEDS
+    jb .next
+    cmp ecx, FK_FRUIT
+    ja .next                       ; pile / unknown kinds do not rot
+    lea rax, [food_decay]
+    movzx edx, byte [rax+rbx]
+    sub edx, r12d
+    jg .store_decay
+    lea rax, [food_qty]
+    dec byte [rax+rbx]
+    inc dword [food_spoiled]
+    lea rax, [food_qty]
+    cmp byte [rax+rbx], 0
+    je .clear
+    lea rax, [rot_interval]
+    movzx edx, byte [rax+rcx]
+    lea rax, [food_decay]
+    mov [rax+rbx], dl
+    jmp .next
+.store_decay:
+    lea rax, [food_decay]
+    mov [rax+rbx], dl
+    jmp .next
+.clear:
+    lea rax, [food_kind]
+    mov byte [rax+rbx], 0
+    lea rax, [food_decay]
+    mov byte [rax+rbx], 0
+.next:
+    inc ebx
+    jmp .loop
+.done:
+    pop r13
+    pop r12
+    pop rbx
+    ret
+
+; ---------------------------------------------------------------
 ; env_tick() : called once per simulation tick.
-; If the world is nearly stripped of food, grow a new source.
+; Rotates food every 64 ticks; grows a new source when nearly stripped.
 ; ---------------------------------------------------------------
 env_tick:
     sub rsp, 8                  ; keep the stack 16-byte aligned before calls
+    mov eax, [sim_ticks]        ; rot scan: once per 64 ticks, once per tick value
+    test eax, 63
+    jnz .regen
+    cmp eax, [rot_last]
+    je .regen
+    mov [rot_last], eax
+    call food_rot_tick
+.regen:
     dec dword [food_timer]
     cmp dword [food_timer], 0
     jg .done
@@ -368,9 +581,9 @@ env_tick:
     cmp eax, FOOD_REGEN_LOW
     jae .done
     ; world is nearly stripped of food: grow a fresh source
-    call spawn_food_cluster
+    call spawn_food_pick
+    mov esi, eax                 ; value = kind placed
     mov edi, EVT_SOURCE
-    xor esi, esi
     call evt_push
 .done:
     add rsp, 8

@@ -154,6 +154,55 @@ def grain(n, spread, seed):
         d.point((x - 1, y - 1), fill=(255, 240, 160, 255))
     return np.array(img)
 
+def insect(seed):
+    """dead insect: segmented body, curled legs, still antennae."""
+    img, d = canvas(24, 14)
+    body = (120, 62, 34, 255); dark = (70, 34, 20, 255); lite = (168, 96, 54, 255)
+    d.ellipse((4, 5, 17, 12), fill=body, outline=dark)
+    for x in (8, 11, 14):
+        d.line([(x, 6), (x - 1, 11)], fill=dark, width=1)
+    d.ellipse((16, 6, 21, 11), fill=dark)
+    d.point((19, 8), fill=(20, 10, 8, 255))
+    for sx, sy in ((17, 6), (18, 11)):
+        d.line([(sx, sy), (sx + 3, sy - 3 if sy < 8 else sy + 3)], fill=dark)
+    for lx, ly in ((6, 11), (10, 12), (14, 11), (6, 6), (10, 5), (14, 6)):
+        d.line([(lx, ly), (lx - 2, ly + (3 if ly > 6 else -3))], fill=dark)
+    d.line([(6, 8), (15, 8)], fill=lite)
+    return outline(np.array(img), (40, 20, 12, 255))
+
+def carcass(seed):
+    """animal carcass patch: flesh mound, ribs, pale bone ends."""
+    img, d = canvas(40, 20)
+    rnd = random.Random(seed)
+    flesh = (150, 74, 58, 255); dark = (96, 38, 32, 255); bone = (232, 222, 196, 255)
+    d.ellipse((3, 8, 34, 18), fill=flesh, outline=dark)
+    d.ellipse((8, 5, 26, 14), fill=(172, 92, 70, 255), outline=dark)
+    for x in (13, 18, 23):
+        d.arc((x - 4, 5, x + 4, 16), 270, 90, fill=bone, width=2)
+    d.ellipse((30, 9, 38, 16), fill=(186, 104, 80, 255), outline=dark)   # head end
+    d.point((35, 12), fill=(30, 16, 12, 255))
+    for (x, y) in ((5, 16), (16, 17), (28, 16), (35, 15)):
+        d.line([(x, y), (x + (4 if x < 20 else -4), y + 2)], fill=bone, width=2)
+    for _ in range(5):
+        d.point((rnd.randint(6, 32), rnd.randint(8, 15)), fill=dark)
+    return outline(np.array(img), (52, 22, 18, 255))
+
+def fruit(seed):
+    """fallen fruit cluster: round fruits with stems and a leaf."""
+    img, d = canvas(24, 16)
+    rnd = random.Random(seed)
+    cols = [(214, 62, 52), (238, 132, 48), (246, 196, 64)]
+    spots = [(6, 8, 5), (13, 6, 6), (17, 10, 5), (10, 12, 4)]
+    for i, (cx, cy, r) in enumerate(spots):
+        c = cols[(i + seed) % 3]
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=c + (255,), outline=(96, 40, 24, 255))
+        d.arc((cx - r, cy - r, cx + r, cy + r), 180, 300, fill=(255, 240, 210, 255), width=1)
+        d.line([(cx, cy - r), (cx + 2, cy - r - 3)], fill=(96, 64, 32, 255))
+    d.polygon([(14, 1), (20, 2), (15, 6)], fill=(88, 150, 56, 255), outline=(52, 92, 34, 255))
+    for _ in range(4):
+        d.point((rnd.randint(3, 20), rnd.randint(10, 14)), fill=(120, 80, 40, 255))
+    return outline(np.array(img), (70, 34, 20, 255))
+
 sprites = []     # (name, array, pivot x, pivot y)
 def add(name, arr, px=None, py=None):
     ys, xs = np.nonzero(arr[..., 3])
@@ -181,6 +230,7 @@ add("SEEDS_S", outline(seeds(7, 5, 1), (90, 60, 20, 255)))
 add("SEEDS_M", outline(seeds(18, 8, 2), (90, 60, 20, 255)))
 add("SEEDS_L", outline(seeds(36, 12, 3), (90, 60, 20, 255)))
 add("EGGS", eggs(9, 9, 5)); add("GRAIN", grain(26, 11, 6))
+add("INSECT", insect(3)); add("CARCASS", carcass(5)); add("FRUIT", fruit(7))
 
 blob = bytearray(); tab = []
 for name, arr, px, py in sprites:

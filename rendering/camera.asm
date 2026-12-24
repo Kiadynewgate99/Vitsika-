@@ -13,6 +13,7 @@ extern iso_tile_center
 
 global cam_center_nest
 global cam_pan
+global cam_focus
 global cam_clamp
 
 section .text
@@ -36,6 +37,16 @@ cam_center_nest:
 cam_pan:
     add [cam_x], edi
     add [cam_y], esi
+    jmp cam_clamp
+
+; cam_focus(edi = tex_x, esi = tex_y) : centre the viewport on a world-texture point
+cam_focus:
+    mov eax, edi
+    sub eax, VIEW_W/2
+    mov [cam_x], eax
+    mov eax, esi
+    sub eax, VIEW_H/2
+    mov [cam_y], eax
     jmp cam_clamp
 
 ; cam_clamp()

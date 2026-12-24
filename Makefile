@@ -10,7 +10,7 @@ LDFLAGS   ?= -no-pie
 SDL_CFLAGS ?= $(shell pkg-config --cflags sdl2 2>/dev/null)
 SDL_LIBS   ?= $(shell pkg-config --libs sdl2 2>/dev/null || echo -lSDL2)
 
-ENGINE_OBJS := engine/random.o engine/pheromone.o engine/environment.o engine/colony.o engine/food.o engine/ant.o
+ENGINE_OBJS := engine/random.o engine/weather.o engine/pheromone.o engine/environment.o engine/colony.o engine/food.o engine/ant.o
 RENDER_OBJS := rendering/isometric.o rendering/camera.o rendering/render.o rendering/hud.o rendering/sprites.o
 ENGINE_ALL  := $(ENGINE_OBJS) rendering/isometric.o rendering/camera.o
 VITSIKA_OBJS := main.o $(ENGINE_ALL) rendering/render.o rendering/hud.o rendering/sprites.o

@@ -8,6 +8,8 @@ default rel
 %include "include/macros.inc"
 
 extern food_qty
+extern food_kind
+extern food_decay
 extern terrain
 extern sim_ticks
 extern evt_push
@@ -108,6 +110,10 @@ food_drop:
     mov edi, 255
 .ok:
     mov [rcx+rax], dil
+    lea rcx, [food_kind]
+    mov byte [rcx+rax], FK_PILE
+    lea rcx, [food_decay]
+    mov byte [rcx+rax], 255
     sub edi, edx
     add r10d, edi
     lea rcx, [food_mark]
@@ -181,6 +187,10 @@ food_tick:
     jnz .food
     lea rax, [food_mark]
     mov byte [rax+rbx], 0            ; empty tiles lose their mark
+    lea rax, [food_kind]
+    mov byte [rax+rbx], 0
+    lea rax, [food_decay]
+    mov byte [rax+rbx], 0
     jmp .n
 .food:
     lea rax, [food_mark]

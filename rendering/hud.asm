@@ -68,6 +68,7 @@ extern ui_mouse_x
 extern ui_mouse_y
 extern ui_fps
 extern air_temp
+extern rain_level
 extern ui_feed_mode
 extern drop_active
 extern drop_total
@@ -82,9 +83,11 @@ extern housing_cap
 extern count_food_total
 extern iso_tile_center
 extern iso_fixed_to_screen
+extern cam_focus
 
 global hud_draw
 global hud_blocks
+global minimap_focus
 global draw_badge
 global fill_rect_a
 global draw_icon_full
@@ -117,9 +120,10 @@ s_larvae:     db "Larves : ", 0
 s_queens:     db "Reines : ", 0
 s_health:     db "Santé :", 0
 s_pct:        db "%", 0
-s_year:       db "Année ", 0
 s_comma:      db ", ", 0
 s_day:        db "Jour ", 0
+s_rain:       db "Pluie", 0
+s_clear:      db "Dégagé", 0
 s_reserve:    db "Réserve", 0
 s_perday_a:   db "(+", 0
 s_perday_b:   db "/j)", 0
@@ -1180,23 +1184,18 @@ hud_draw:
     call ui_box
     mov eax, [rsp+8]
     xor edx, edx
-    mov ecx, 120
-    div ecx
-    inc eax
-    mov r12d, eax                    ; year
-    mov eax, [rsp+8]
-    xor edx, edx
-    mov ecx, 30
-    div ecx                          ; eax = day/30
+    mov ecx, SEASON_DAYS
+    div ecx                          ; eax = day/SEASON_DAYS, edx = day in season (0-based)
     mov r13d, edx
-    inc r13d                         ; day in season
+    inc r13d                         ; day in season (1-based)
     and eax, 3
     lea rcx, [season_names]
     mov r14, [rcx+rax*8]
-    TXT 948, 6, s_year, 1, C_TEXT
+    TXT 948, 6, s_day, 1, C_TEXT
     mov edi, eax
     mov esi, 6
-    mov edx, r12d
+    mov edx, [rsp+8]
+    inc edx                          ; total day count, starting at Jour 1
     mov ecx, 1
     mov r8d, C_TEXT
     call draw_num
@@ -1214,16 +1213,7 @@ hud_draw:
     mov ecx, 1
     mov r8d, C_TEXT
     call draw_num
-    TXT 948, 30, s_day, 0, C_DIM
-    mov edi, eax
-    mov esi, 30
-    mov edx, [rsp+8]
-    inc edx
-    xor ecx, ecx
-    mov r8d, C_DIM
-    call draw_num
-    add eax, 10
-    mov edi, eax
+    mov edi, 948
     mov esi, 30
     mov edx, [rsp]
     xor ecx, ecx
@@ -1253,6 +1243,14 @@ hud_draw:
     mov r8d, C_TEXT
     call draw_num
     TXT eax, 30, s_deg, 0, C_TEXT
+    add eax, 10
+    cmp dword [rain_level], 0
+    jg .wet
+    TXT eax, 30, s_clear, 0, C_DIM
+    jmp .weather_done
+.wet:
+    TXT eax, 30, s_rain, 0, C_DIM
+.weather_done:
     ; sun / moon
     mov edx, ICON_SUN
     mov eax, [rsp]
@@ -1906,6 +1904,41 @@ draw_minimap:
     pop r13
     pop r12
     pop rbx
+    ret
+
+; minimap_focus(edi = mouse_x, esi = mouse_y) -> eax = 1 if the point is on
+; the minimap tile area (camera recentred there), else 0. Inverse of the
+; draw_minimap mapping (world texture scaled by 54/1024).
+minimap_focus:
+    cmp edi, MM_X+4
+    jl .no
+    cmp edi, MM_X+4+135
+    jge .no
+    cmp esi, MM_Y+22
+    jl .no
+    cmp esi, MM_Y+22+72
+    jge .no
+    sub rsp, 8
+    mov eax, edi
+    sub eax, MM_X+4
+    imul eax, 1024
+    xor edx, edx
+    mov ecx, 54
+    div ecx
+    mov edi, eax
+    mov eax, esi
+    sub eax, MM_Y+22
+    imul eax, 1024
+    xor edx, edx
+    mov ecx, 54
+    div ecx
+    mov esi, eax
+    call cam_focus
+    add rsp, 8
+    mov eax, 1
+    ret
+.no:
+    xor eax, eax
     ret
 
 ; =======================================================================

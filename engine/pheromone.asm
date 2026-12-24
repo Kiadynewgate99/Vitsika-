@@ -11,6 +11,7 @@ extern phero_food
 extern phero_nest
 extern phero_tmp
 extern air_temp
+extern rain_level
 extern sim_ticks
 
 global phero_tick
@@ -111,6 +112,10 @@ phero_tick:
     jl .t2
     mov ecx, 9                       ; hot: faster
 .t2:
+    cmp dword [rain_level], 0        ; rain washes the trails out (~4x at mild temps)
+    jle .t3
+    mov ecx, 8
+.t3:
     mov r14d, 1
     shl r14d, cl
     dec r14d                         ; mask

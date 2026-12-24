@@ -1,5 +1,33 @@
 # Changelog — revue technique + nouvelle interface
 
+## LOT 1 — carte libre, nourritures variées, saisons et pluie (24/12/2026)
+
+Branche `feat/lot1-calendar-weather`. Chaque mécanique a une conséquence mesurable et un test.
+
+- **Calendrier jour par jour** : le HUD affiche `Jour N` (continu, dès le jour 1) + saison et jour dans
+  la saison ; « Année » supprimé. Helpers partagés `calendar_day` / `season_of_day` / `season_index` /
+  `day_in_season` dans `engine/colony.asm` (bornes testées).
+- **Carte explorable et déplaçable** : glisser de souris maintenu pour déplacer la vue (le README le
+  promettait mais rien ne bougeait), clic sur la minicarte pour recentrer (`minimap_focus` +
+  `cam_focus`), flèches conservées. Testé dans `tests/ui_check.c`.
+- **Nourritures variées** (`FK_SEEDS/INSECT/CARCASS/FRUIT` + `FK_PILE`) : la qualité portée par une
+  fourmi et son temps de collecte dépendent du type (graines q3/6 ticks, insecte q6/8, carcasse q8/12,
+  fruit q5/8) ; spawn pondéré par saison (`spawn_food_pick`). Sprites générés (insecte, carcasse, fruit).
+- **Pourriture** (`food_rot_tick`, toutes les 64 ticks) : la nourriture naturelle perd des unités selon
+  son type, plus vite sous la pluie et au chaud, jamais gelée ; compteur `food_spoiled`.
+  La pile déposée par le joueur ne pourrit pas. Conservation 1 M vérifiée avec les unités gâtées.
+- **Météo et pluie complète** (`engine/weather.asm`, RNG séparé déterministe) : tirage quotidien
+  (pluie 35 % printemps/automne, 15 % été, 10 % hiver), fenêtre horaire et intensité 1..3.
+  Effets mesurés : −4 °C, fourrage de surface bloqué, pistes lavées (0,70× de piste restante
+  après 120 ticks), pourriture accélérée. Rendu de traits de pluie en surface + libellé HUD
+  « Pluie » / « Dégagé ».
+- Effet net (1 M de ticks) : pic 730 → 870, livraisons 19 322 → 21 670, naissances 5 967 → 6 911,
+  morts de faim 13 → 5, santé 90 % → 94 %. À 100k ticks, la pluie et la collecte par type ralentissent
+  le fourrage (4 059 → 3 916 livraisons ; 300 livraisons en 9 026 → 14 102 ticks en moyenne).
+
+Reste au backlog (voir PLAN.md) : humidité jouable/canicule/neige, nécrophorie, prédateurs,
+boutons de gestion grisés, lumière dynamique et zoom caméra.
+
 ## LOT 0 — suppression des comportements validés à tort (24/12/2026)
 
 Règle adoptée : *every mechanic must have a measurable consequence on the colony* —
