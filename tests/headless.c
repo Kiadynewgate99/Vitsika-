@@ -549,11 +549,14 @@ static void test_digging(void)
     fresh_colony(9090);
     CHECK(storage_tiles == 12 && store_cap == 12 * STORE_PER_TILE && brood_cap == 63,
           "initial capacities: %d tiles, store %d, brood %d", storage_tiles, store_cap, brood_cap);
-    CHECK(housing_cap == carved_tiles * HOUSING_PER_TILE && carved_tiles > 60, "housing %d for %d tiles", housing_cap, carved_tiles);
+    CHECK(housing_cap == room_tiles * HOUSING_PER_TILE && carved_tiles > 60, "housing %d for %d carved tiles (%d rooms)", housing_cap, carved_tiles, room_tiles);
+    CHECK(room_tiles == 0 && housing_cap == 0, "generated nest has no living quarters yet: rooms=%d housing=%d", room_tiles, housing_cap);
     CHECK(carved_connected() == 0, "the generated nest is not connected");
 
-    /* 1. a nearly full store -> tiles next to the store are queued and dug in parallel */
+    /* 1. a nearly full store -> tiles next to the store are queued and dug in parallel.
+       Housing is raised first so dig_plan queues storage only (rooms are scenario 2). */
     sim_ticks = 5 * 64;
+    housing_cap = 1000000;
     food_stored = 560;
     int guard = 0;
     while (dig_pending + jobs_busy == 0 && guard++ < 600) { food_stored = 560; sim_tick_all(); }
@@ -597,7 +600,7 @@ static void test_digging(void)
     CHECK(dig_pending + jobs_busy == 0, "the chamber was not finished (%d waiting, %d busy)", dig_pending, jobs_busy);
     CHECK(room_tiles >= 7, "room tiles = %d", room_tiles);
     CHECK(carved_connected() == 0, "the new chamber is not connected to the nest (%d tiles cut off)", carved_connected());
-    CHECK(housing_cap == carved_tiles * HOUSING_PER_TILE && carved_tiles > 0, "housing after digging");
+    CHECK(housing_cap == room_tiles * HOUSING_PER_TILE && room_tiles >= 7, "housing after digging = %d (rooms %d)", housing_cap, room_tiles);
     printf("ok new chamber: %d tunnel tiles + %d room tiles dug in %d ticks, all connected, housing %d\n", tunnels, room_tiles, done_t, housing_cap);
 
     /* 3. a worker that dies on the job gives it back */
