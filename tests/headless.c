@@ -606,6 +606,12 @@ static void test_digging(void)
     for (int t = 0; t < 60000 && (dig_pending + jobs_busy) > 0; t++) { food_stored = 100; sim_tick_all(); done_t = t; }
     CHECK(dig_pending + jobs_busy == 0, "the chamber was not finished (%d waiting, %d busy)", dig_pending, jobs_busy);
     CHECK(room_tiles >= 7, "room tiles = %d", room_tiles);
+    {   /* flows rebuilt after excavation: the new room is reachable from the nest */
+        int room_idx = -1;
+        for (int i = 0; i < GRID_CELLS; i++) if (under_tiles[i] == U_ROOM) { room_idx = i; break; }
+        CHECK(room_idx >= 0 && flow_nest[room_idx] < 255 && flow_store[room_idx] < 255,
+              "new room unreachable in flows (nest=%d store=%d)", flow_nest[room_idx], flow_store[room_idx]);
+    }
     CHECK(carved_connected() == 0, "the new chamber is not connected to the nest (%d tiles cut off)", carved_connected());
     CHECK(housing_cap == room_tiles * HOUSING_PER_TILE && room_tiles >= 7, "housing after digging = %d (rooms %d)", housing_cap, room_tiles);
     printf("ok new chamber: %d tunnel tiles + %d room tiles dug in %d ticks, all connected, housing %d\n", tunnels, room_tiles, done_t, housing_cap);

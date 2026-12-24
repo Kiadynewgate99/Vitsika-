@@ -29,6 +29,7 @@ extern ui_world_dirty
 extern ants
 extern ant_count
 extern evt_push
+extern build_flows
 extern dir_dx8
 extern dir_dy8
 extern dir_open
@@ -807,6 +808,9 @@ dig_finish:
     inc dword [dug_total]
     push rsi
     call chambers_recount
+    pop rsi
+    push rsi
+    call build_flows                ; new tiles must become reachable in every flow field
     pop rsi
     mov dword [ui_world_dirty], 1
     cmp esi, U_TUNNEL

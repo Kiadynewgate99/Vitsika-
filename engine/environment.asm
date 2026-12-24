@@ -34,6 +34,7 @@ extern flow_layer
 extern flow_store
 extern flow_brood
 
+global build_flows
 global gen_world
 global food_timer
 global env_tick
