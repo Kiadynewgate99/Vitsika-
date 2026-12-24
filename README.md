@@ -77,9 +77,10 @@ Décor procédural : ![Décor](docs/decor_preview.png)
 - Linux x86-64 (Ubuntu/Debian testé)
 - `nasm` (3.x), `gcc`, `make`
 - `libsdl2-dev` (+ `pkg-config` pour la détection automatique)
+- `python3`, `python3-numpy`, `python3-pil`, `python3-scipy` — uniquement pour régénérer les assets (`tools/gen_*.py`) ; les fichiers générés sont versionnés dans `assets/` et le build ne les régénère pas sur un clone frais
 
 ```sh
-sudo apt install build-essential nasm libsdl2-dev pkg-config
+sudo apt install build-essential nasm libsdl2-dev pkg-config python3 python3-numpy python3-pil python3-scipy
 ```
 
 ## Compilation

@@ -16,16 +16,20 @@ ENGINE_ALL  := $(ENGINE_OBJS) rendering/isometric.o rendering/camera.o
 VITSIKA_OBJS := main.o $(ENGINE_ALL) rendering/render.o rendering/hud.o rendering/sprites.o
 TEST_OBJS    := main_test.o tests/wrappers.o $(ENGINE_ALL)
 
-assets/ants.inc: tools/gen_ants.py assets/ant_atlas.png
+# Generated assets are committed: do NOT depend on tools/gen_*.py here, or a
+# fresh clone (scripts checked out after the .inc files) would try to regenerate
+# them and require numpy/Pillow/scipy just to build. Regenerate manually with
+# `python3 tools/gen_<x>.py` (or `make -B assets/<x>.inc`) after editing a generator.
+assets/ants.inc: assets/ant_atlas.png
 	python3 tools/gen_ants.py
 
-assets/decor.inc: tools/gen_decor.py
+assets/decor.inc:
 	python3 tools/gen_decor.py
 
-assets/terrain.inc: tools/gen_terrain.py
+assets/terrain.inc:
 	python3 tools/gen_terrain.py
 
-assets/assets.inc: tools/gen_assets.py
+assets/assets.inc:
 	python3 tools/gen_assets.py
 
 # headless screenshot of the HUD (no SDL window): ./tools/shot out.ppm
