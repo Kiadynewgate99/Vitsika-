@@ -44,3 +44,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-24 07:00 — CHANGELOG: dates et références de mesures
 - 2026-12-24 07:24 — README: section contrôles alignée sur le HUD réel
 - 2026-12-24 08:12 — README: prérequis et surcharge NASM/SDL_LIBS
+- 2026-12-24 08:36 — CHANGELOG: entrée recrutement (mesures A/B)
