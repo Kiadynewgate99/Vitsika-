@@ -195,8 +195,10 @@ chambers_recount:
     mov [brood_cap], r8d
     mov [room_tiles], r10d
     mov [carved_tiles], r11d
-    imul r11d, r11d, HOUSING_PER_TILE
-    mov [housing_cap], r11d
+    ; only living-quarters tiles house ants: tunnels, storage, brood and
+    ; queen chambers contribute zero housing capacity
+    imul r10d, r10d, HOUSING_PER_TILE
+    mov [housing_cap], r10d
     ret
 
 ; dq_add(edi = tile, esi = type) -> eax = 1 when queued
