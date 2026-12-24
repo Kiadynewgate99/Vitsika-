@@ -122,7 +122,21 @@
 %define QUEEN_TX      13           ; queen chamber centre (see gen_underground)
 %define QUEEN_TY      13
 %define DAY_TICKS     1024         ; one in-game day (power of 2)
+%define SEASON_DAYS   30           ; days per season (4 seasons per 120-day year)
+%define YEAR_DAYS     (SEASON_DAYS*4)
 %define RESCUE_POP    30           ; below this the queen lays one free larva per day
+
+; Food source kinds (food_kind[], parallel to food_qty[])
+%define FK_NONE       0            ; no food on the tile
+%define FK_SEEDS      1            ; grain/seed patch
+%define FK_INSECT     2            ; dead insect / grub carcass
+%define FK_CARCASS    3            ; small animal carcass
+%define FK_FRUIT      4            ; fallen fruit / berries
+%define FK_PILE       5            ; player-dropped pile (does not rot)
+
+; Weather (engine/weather.asm)
+%define WEATHER_CLEAR 0
+%define WEATHER_RAIN  1
 
 ; Event log codes (engine -> HUD)
 %define EVT_NONE      0

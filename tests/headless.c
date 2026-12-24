@@ -72,12 +72,24 @@
 #define QUEEN_TX 13
 #define QUEEN_TY 13
 #define DAY_TICKS 1024
+#define SEASON_DAYS 30
+#define FK_NONE 0
+#define FK_SEEDS 1
+#define FK_INSECT 2
+#define FK_CARCASS 3
+#define FK_FRUIT 4
+#define FK_PILE 5
+#define WEATHER_CLEAR 0
+#define WEATHER_RAIN 1
 
 /* globals defined in main.asm */
 extern unsigned char ants[];
 extern int ant_count;
 extern unsigned char terrain[GRID_CELLS];
 extern unsigned char food_qty[GRID_CELLS];
+extern unsigned char food_kind[GRID_CELLS];
+extern unsigned char food_decay[GRID_CELLS];
+extern int food_spoiled;
 extern unsigned char under_tiles[GRID_CELLS];
 extern unsigned short phero_food[GRID_CELLS];
 extern unsigned short phero_nest[GRID_CELLS];
@@ -121,6 +133,17 @@ extern void init_colony(void);
 extern void sim_tick_all(void);
 extern void env_tick(void);
 extern void spawn_food_cluster(void);
+extern int spawn_food_source(int kind);
+extern int spawn_food_pick(void);
+extern void food_rot_tick(void);
+extern void weather_reset(void);
+extern void weather_tick(void);
+extern int weather_kind, rain_level, humidity, weather_day, rain_start, rain_end, rain_intensity;
+extern int calendar_day(void);
+extern int season_of_day(int day);
+extern int season_index(void);
+extern int day_in_season(void);
+extern void cam_focus(int tex_x, int tex_y);
 extern int count_food_total(void);
 extern void phero_clear(void);
 extern void phero_tick(void);
@@ -364,6 +387,156 @@ static void test_env_tick(void)
     check_guards("env_tick");
     printf("ok env_tick: regenerated after %d ticks (total now %d)\n",
            waited, count_food_total());
+}
+
+static void fresh_colony(unsigned seed);
+
+static void test_calendar(void)
+{
+    sim_ticks = 0;
+    CHECK(calendar_day() == 0 && season_index() == 0 && day_in_season() == 1, "day 1 must be spring day 1");
+    sim_ticks = 29 * DAY_TICKS;
+    CHECK(calendar_day() == 29 && season_index() == 0 && day_in_season() == 30, "day 30 must end spring");
+    sim_ticks = 30 * DAY_TICKS;
+    CHECK(calendar_day() == 30 && season_index() == 1 && day_in_season() == 1, "day 31 must start summer");
+    sim_ticks = 90 * DAY_TICKS;
+    CHECK(season_index() == 3 && day_in_season() == 1, "day 91 must start winter");
+    sim_ticks = 120 * DAY_TICKS;
+    CHECK(season_index() == 0 && day_in_season() == 1, "day 121 must wrap to spring");
+    CHECK(season_of_day(95) == 3 && season_of_day(119) == 3 && season_of_day(120) == 0, "season_of_day boundaries");
+    sim_ticks = 0;
+    printf("ok calendar: continuous day counter, 30-day seasons, no year wrap in helpers\n");
+}
+
+static void test_food_types(void)
+{
+    static const struct { int kind, lo, hi; } tab[4] = {
+        { FK_SEEDS, 50, 119 }, { FK_INSECT, 15, 35 }, { FK_CARCASS, 80, 140 }, { FK_FRUIT, 30, 60 }
+    };
+    for (int k = 0; k < 4; k++) {
+        rng_seed(1000 + (unsigned)tab[k].kind);
+        gen_world();
+        memset(food_qty, 0, GRID_CELLS);
+        memset(food_kind, 0, GRID_CELLS);
+        memset(food_decay, 0, GRID_CELLS);
+        int placed = spawn_food_source(tab[k].kind);
+        CHECK(placed == tab[k].kind, "spawn_food_source returned %d for kind %d", placed, tab[k].kind);
+        int cells = 0;
+        for (int i = 0; i < GRID_CELLS; i++) {
+            if (food_kind[i] != tab[k].kind) continue;
+            cells++;
+            CHECK(food_qty[i] >= tab[k].lo && food_qty[i] <= tab[k].hi,
+                  "kind %d qty %d out of range %d..%d", tab[k].kind, food_qty[i], tab[k].lo, tab[k].hi);
+            CHECK(food_decay[i] > 0, "kind %d tile %d has no decay timer", tab[k].kind, i);
+        }
+        CHECK(cells > 0, "kind %d spawned no tiles", tab[k].kind);
+    }
+
+    /* pickup: kind decides the carried quality and the collect time */
+    fresh_colony(2024);
+    struct ant *a = (struct ant *)ants;
+    int w = -1;
+    for (int i = 0; i < ant_count; i++)
+        if (a[i].alive && a[i].caste == CASTE_WORKER) { w = i; break; }
+    CHECK(w >= 0, "no worker for the pickup test");
+    static const int kinds[4] = { FK_SEEDS, FK_INSECT, FK_CARCASS, FK_FRUIT };
+    static const int expq[4] = { 3, 6, 8, 5 };
+    static const int expt[4] = { 6, 8, 12, 8 };
+    rain_level = 0;
+    for (int k = 0; k < 4; k++) {
+        memset(food_qty, 0, GRID_CELLS);
+        memset(food_kind, 0, GRID_CELLS);
+        memset(food_decay, 0, GRID_CELLS);
+        int idx = 5 * GRID_W + 5;
+        terrain[idx] = T_GRASS;
+        food_qty[idx] = 50; food_kind[idx] = kinds[k]; food_decay[idx] = 10;
+        sim_ticks = 5 * 64; food_stored = 0; climate_update();
+        a[w].x8 = 5 * 8 + 4; a[w].y8 = 5 * 8 + 4;
+        a[w].layer = 0; a[w].state = ST_SEARCH; a[w].role = ROLE_FORAGER;
+        a[w].hunger = 0; a[w].energy = ENERGY_MAX; a[w].carrying = 0; a[w].quality = 0; a[w].timer = 0;
+        a[w].age = 0; a[w].lifespan = MAX_AGE;
+        a[w].hvx = (5 - nest_tx) * 8; a[w].hvy = (5 - nest_ty) * 8;
+        int got = -1, q = -1, timer = -1;
+        for (int t = 0; t < 30 && got < 0; t++) {
+            sim_tick_all();
+            if (a[w].carrying) { got = t; q = a[w].quality & 15; timer = a[w].timer; }
+        }
+        CHECK(got >= 0, "kind %d was never picked up", kinds[k]);
+        CHECK(q == expq[k], "kind %d quality %d (expected %d)", kinds[k], q, expq[k]);
+        CHECK(timer >= expt[k] - 1 && timer <= expt[k], "kind %d collect timer %d (expected ~%d)", kinds[k], timer, expt[k]);
+        CHECK(food_qty[idx] == 49, "kind %d pickup did not take one unit (left %d)", kinds[k], food_qty[idx]);
+    }
+    check_guards("food_types");
+    printf("ok food_types: seeds/insect/carcass/fruit ranges, kind quality + collect times\n");
+}
+
+static void test_weather_rot(void)
+{
+    fresh_colony(777);
+    CHECK(rain_level == 0 && weather_kind == WEATHER_CLEAR, "day 0 must start clear");
+
+    /* rain cools the air and stops surface foraging */
+    sim_ticks = 5 * 64; food_stored = 0; rain_level = 0; climate_update();
+    int clear_temp = air_temp;
+    CHECK(forage_ok == 1 && clear_temp >= 18, "spring noon clear: T=%d forage=%d", clear_temp, forage_ok);
+    rain_level = 2; climate_update();
+    CHECK(air_temp == clear_temp - 4 && forage_ok == 0, "rain: T=%d (was %d) forage=%d", air_temp, clear_temp, forage_ok);
+    rain_level = 0; climate_update();
+    CHECK(air_temp == clear_temp && forage_ok == 1, "rain cleared: T=%d forage=%d", air_temp, forage_ok);
+
+    /* rain washes pheromone trails out faster */
+    long sums[2];
+    for (int k = 0; k < 2; k++) {
+        phero_clear();
+        air_temp = 20;
+        rain_level = k ? 2 : 0;
+        phero_deposit_food(20 * GRID_W + 20, 60000);
+        for (int t = 1; t <= 120; t++) { sim_ticks = t; phero_tick(); }
+        long sum = 0;
+        for (int i = 0; i < GRID_CELLS; i++) sum += phero_food[i];
+        sums[k] = sum;
+    }
+    rain_level = 0;
+    CHECK(sums[0] > 0 && sums[1] * 100 < sums[0] * 85, "rain evaporation: clear %ld vs rain %ld", sums[0], sums[1]);
+
+    /* forced rain window drives rain_level/humidity deterministically */
+    sim_ticks = 100; weather_day = 0;
+    weather_kind = WEATHER_RAIN; rain_start = 0; rain_end = 1024; rain_intensity = 3;
+    weather_tick();
+    CHECK(rain_level == 3 && humidity == 93, "forced rain: level=%d humidity=%d", rain_level, humidity);
+    weather_reset();
+    CHECK(rain_level == 0 && weather_kind == WEATHER_CLEAR, "weather_reset must clear the sky");
+
+    /* rot: countdown, reset, kind clearing, pile immunity, frozen preservation */
+    memset(food_qty, 0, GRID_CELLS);
+    memset(food_kind, 0, GRID_CELLS);
+    memset(food_decay, 0, GRID_CELLS);
+    air_temp = 20; rain_level = 0; food_spoiled = 0;
+    int idx = 7 * GRID_W + 7;
+    food_qty[idx] = 3; food_kind[idx] = FK_INSECT; food_decay[idx] = 1;
+    food_rot_tick();
+    CHECK(food_qty[idx] == 2 && food_spoiled == 1 && food_decay[idx] == 6,
+          "rot step: qty=%d spoiled=%d decay=%d", food_qty[idx], food_spoiled, food_decay[idx]);
+    food_decay[idx] = 1; rain_level = 2;              /* faster in rain */
+    food_rot_tick();
+    CHECK(food_qty[idx] == 1 && food_spoiled == 2, "rain rot: qty=%d spoiled=%d", food_qty[idx], food_spoiled);
+    rain_level = 0;
+    food_qty[idx] = 1; food_decay[idx] = 1;
+    food_rot_tick();
+    CHECK(food_qty[idx] == 0 && food_kind[idx] == FK_NONE && food_spoiled == 3,
+          "rot to zero: qty=%d kind=%d spoiled=%d", food_qty[idx], food_kind[idx], food_spoiled);
+    int pidx = 8 * GRID_W + 8;
+    food_qty[pidx] = 5; food_kind[pidx] = FK_PILE; food_decay[pidx] = 1;
+    food_rot_tick();
+    CHECK(food_qty[pidx] == 5 && food_spoiled == 3, "player pile rotted: qty=%d spoiled=%d", food_qty[pidx], food_spoiled);
+    food_qty[idx] = 2; food_kind[idx] = FK_INSECT; food_decay[idx] = 1;
+    air_temp = 0;                                     /* frozen: preserved */
+    food_rot_tick();
+    CHECK(food_qty[idx] == 2 && food_spoiled == 3, "frozen food rotted: qty=%d spoiled=%d", food_qty[idx], food_spoiled);
+    air_temp = 20;
+    check_guards("weather_rot");
+    printf("ok weather+rot: rain cools/blocks/washes out, rot by kind, pile immune, frozen kept (wash %.2fx)\n",
+           (double)sums[1] / (double)sums[0]);
 }
 
 static void test_pheromones(void)
@@ -967,7 +1140,7 @@ static void test_simulation_1m(void)
     check_ant_invariants("sim init");
     check_fields("sim init");
 
-    long prev_total = food_stored + food_spent + food_eaten + count_food_total() + carried_total();
+    long prev_total = food_stored + food_spent + food_eaten + food_spoiled + count_food_total() + carried_total();
     const int TICKS = 1000000;
     int peak_alive = 0;
     for (int t = 1; t <= TICKS; t++) {
@@ -977,7 +1150,7 @@ static void test_simulation_1m(void)
             check_guards("sim tick");
             check_ant_invariants("sim tick");
             if ((t % 10000) == 0) check_fields("sim tick");
-            long total = food_stored + food_spent + food_eaten + count_food_total() + carried_total();
+            long total = food_stored + food_spent + food_eaten + food_spoiled + count_food_total() + carried_total();
             CHECK(total >= prev_total,
                   "food conservation decreased at tick %d: %ld -> %ld", t, prev_total, total);
             prev_total = total;
@@ -1028,10 +1201,13 @@ int main(void)
     test_world_gen();
     test_spawn_food_cluster();
     test_env_tick();
+    test_calendar();
+    test_food_types();
     test_pheromones();
     test_iso_camera();
     test_diffusion_symmetry();
     test_climate_and_flows();
+    test_weather_rot();
     test_digging();
     test_food_drop();
     test_lifecycle();

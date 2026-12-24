@@ -16,6 +16,7 @@ extern ants
 extern ant_count
 extern terrain
 extern food_qty
+extern food_kind
 extern under_tiles
 extern nest_tx
 extern nest_ty
@@ -44,6 +45,7 @@ extern flow_nest_surf
 extern flow_store
 extern flow_brood
 extern climate_update
+extern weather_tick
 extern occ
 extern patrol_r
 extern occ_update
@@ -101,6 +103,8 @@ section .rodata
 dir_dx8: db 1,1,0,-1,-1,-1,0,1
 dir_dy8: db 0,1,1,1,0,-1,-1,-1
 rel_off: dd -2,-1,0,1,2
+fk_quality: db 3, 3, 6, 8, 5, 5     ; kind index 0..5 (none defaults to seeds)
+fk_collect: db 6, 6, 8, 12, 8, 6    ; COLLECT ticks by kind
 
 section .bss
 census_w:      resd 1
@@ -121,6 +125,7 @@ section .text
 sim_tick_all:
     push rbx
     inc dword [sim_ticks]
+    call weather_tick
     call climate_update
     call occ_update
     call food_tick
@@ -1121,10 +1126,20 @@ ant_decide:
     lea rax, [food_qty]
     cmp byte [rax+r14], 0
     je .no_food
-    movzx ecx, byte [rax+r14]       ; richness of the source decides how strongly the way back is marked
+    movzx r8d, byte [rax+r14]       ; quantity before pickup (richness bonus)
     dec byte [rax+r14]
-    shr ecx, 3
+    lea rax, [food_kind]
+    movzx r15d, byte [rax+r14]      ; kind of the source picked
+    cmp r15d, FK_PILE
+    jbe .kind_ok
+    xor r15d, r15d
+.kind_ok:
+    lea rax, [fk_quality]
+    movzx ecx, byte [rax+r15]       ; base richness by kind
+    cmp r8d, 100
+    jb .q_no_bonus
     inc ecx
+.q_no_bonus:
     cmp ecx, PHERO_QMAX
     jbe .q_ok
     mov ecx, PHERO_QMAX
@@ -1142,7 +1157,9 @@ ant_decide:
     mov dword [rbx+ANT.dist], 0     ; steps since the food was found
     mov dword [rbx+ANT.carrying], 1
     mov dword [rbx+ANT.state], ST_COLLECT
-    mov dword [rbx+ANT.timer], 6
+    lea rax, [fk_collect]
+    movzx eax, byte [rax+r15]
+    mov [rbx+ANT.timer], eax
     mov eax, 1
     jmp .out
 .no_food:

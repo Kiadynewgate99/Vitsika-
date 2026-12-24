@@ -9,8 +9,10 @@ extern unsigned int screen_buf[];
 extern unsigned char hmap[];
 extern int cam_x, cam_y, ui_world_dirty, ui_show_panel, ui_show_stats, ui_feed_mode, ui_mouse_x, ui_mouse_y, ui_show_under;
 extern int drop_total, drop_active;
+extern int rain_level;
 extern void rng_seed(unsigned); extern void gen_world(void); extern void init_colony(void); extern void sim_tick_all(void);
-extern void cam_center_nest(void); extern void render_compose(void);
+extern void cam_center_nest(void); extern void cam_focus(int tex_x, int tex_y); extern int minimap_focus(int x, int y);
+extern void render_compose(void);
 extern int pick_tile(int x, int y); extern int hud_blocks(int x, int y); extern int food_drop(int idx);
 int SDL_Init(unsigned f){(void)f;return 0;} void SDL_Quit(void){} void *SDL_CreateWindow(){return 0;} void SDL_DestroyWindow(void*w){(void)w;}
 void *SDL_CreateRenderer(){return 0;} void SDL_DestroyRenderer(void*r){(void)r;} void *SDL_CreateTexture(){return 0;} void SDL_DestroyTexture(void*t){(void)t;}
@@ -54,6 +56,26 @@ int main(void)
     int diff2 = 0;                                  /* the world area only: the tool button itself changes the HUD */
     for (int y = 60; y < 530; y++) for (int x = 470; x < 1130; x++) diff2 += a[y * 1280 + x] != screen_buf[y * 1280 + x];
     CHECK(diff2 < 100, "the cursor must not draw over the HUD (%d pixels)", diff2);
+
+    /* rain overlay: drawn on the surface view, and only there */
+    ui_feed_mode = 0; ui_mouse_x = ui_mouse_y = -1; rain_level = 0; render_compose(); memcpy(a, screen_buf, sizeof a);
+    rain_level = 3; render_compose();
+    int raindiff = 0;
+    for (int y = 60; y < 530; y++) for (int x = 470; x < 1130; x++) raindiff += a[y * 1280 + x] != screen_buf[y * 1280 + x];
+    CHECK(raindiff > 200, "rain not drawn on the surface view (%d px)", raindiff);
+    rain_level = 0;
+
+    /* free camera: focus clamps, minimap click recentres, outside misses */
+    cam_focus(0, 0);
+    CHECK(cam_x == -320 && cam_y == -160, "cam_focus clamps low: (%d,%d)", cam_x, cam_y);
+    cam_focus(100000, 100000);
+    CHECK(cam_x == 1600 && cam_y == 808, "cam_focus clamps high: (%d,%d)", cam_x, cam_y);
+    CHECK(minimap_focus(10, 10) == 0, "minimap hit outside the panel");
+    CHECK(minimap_focus(640, 300) == 0, "world click must not count as minimap");
+    int hit = minimap_focus(1138 + 67, 582 + 36);
+    CHECK(hit == 1 && cam_x >= -320 && cam_x <= 1600 && cam_y >= -160 && cam_y <= 808,
+          "minimap click recentres: hit=%d cam=(%d,%d)", hit, cam_x, cam_y);
+    cam_center_nest();
     if (failures) { printf("FAILED: %d ui failure(s)\n", failures); return 1; }
     printf("ok ui: %d/%d tile centres picked exactly, HUD zones, click-drop (%d units), feeding cursor (%d px)\n", exact, total, units, diff);
     return 0;

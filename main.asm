@@ -19,6 +19,7 @@ extern cam_center_nest
 extern pick_tile
 extern food_drop
 extern hud_blocks
+extern minimap_focus
 extern cam_pan
 ; renderer entry points
 extern render_init
@@ -37,6 +38,8 @@ global ants
 global ant_count
 global terrain
 global food_qty
+global food_kind
+global food_decay
 global under_tiles
 global phero_food
 global phero_nest
@@ -73,6 +76,10 @@ global ui_feed_mode
 global ui_show_panel
 global ui_mouse_x
 global ui_mouse_y
+global ui_drag
+global ui_drag_x
+global ui_drag_y
+global food_spoiled
 global NUM_BUTTONS_V
 global ui_fps
 global ui_world_dirty
@@ -125,6 +132,9 @@ phero_nest:       resw GRID_CELLS
 guard_pn_hi:      resd 8
 alignb 16
 phero_tmp:        resw GRID_CELLS      ; diffusion back buffer
+alignb 16
+food_kind:        resb GRID_CELLS      ; FK_* per tile (0 = none)
+food_decay:       resb GRID_CELLS      ; rot countdown (rot evaluations) per tile
 alignb 4
 rng_state:     resd 1
 nest_tx:       resd 1
@@ -138,6 +148,7 @@ sim_ticks:     resd 1
 ant_alive:     resd 1      ; living ants (all castes)
 free_larvae:   resd 1      ; larvae laid by the queen for free (colony rescue)
 food_eaten:    resd 1      ; stored food eaten by the colony (daily upkeep)
+food_spoiled:  resd 1      ; natural food units lost to rot
 larvae:        resd 1      ; larvae waiting to mature in the brood chamber
 brood_cells:   resd 1      ; U_BROOD tiles in the underground map
 rate_deliv:    resd 1      ; deliveries during the last full in-game day
@@ -156,6 +167,9 @@ ui_feed_mode:  resd 1
 ui_show_panel: resd 1
 ui_mouse_x:    resd 1
 ui_mouse_y:    resd 1
+ui_drag:       resd 1      ; 1 while the left button drags the camera across the map
+ui_drag_x:     resd 1      ; last mouse x during a camera drag
+ui_drag_y:     resd 1      ; last mouse y during a camera drag
 ui_fps:        resd 1
 ui_world_dirty: resd 1
 tick_accum:    resd 1
@@ -222,6 +236,7 @@ main:
     mov dword [ui_show_panel], 1
     mov dword [ui_mouse_x], -1
     mov dword [ui_mouse_y], -1
+    mov dword [ui_drag], 0
 
     mov edi, 0x00C0FFEE
     call rng_seed
@@ -305,6 +320,8 @@ main:
     je .keydown
     cmp eax, EV_MOUSEBUTTONDOWN
     je .mousedown
+    cmp eax, EV_MOUSEBUTTONUP
+    je .mouseup
     cmp eax, EV_MOUSEMOTION
     je .mousemove
     jmp .poll
@@ -354,11 +371,33 @@ main:
     call cam_pan
     jmp .poll
 
+.mouseup:
+    mov dword [ui_drag], 0
+    jmp .poll
+
 .mousemove:
     mov eax, [rsp+20]
     mov [ui_mouse_x], eax
     mov eax, [rsp+24]
     mov [ui_mouse_y], eax
+    cmp dword [ui_drag], 0
+    je .poll
+    mov edi, [rsp+20]
+    sub edi, [ui_drag_x]
+    mov esi, [rsp+24]
+    sub esi, [ui_drag_y]
+    test edi, edi
+    jnz .drag_pan
+    test esi, esi
+    jz .poll
+.drag_pan:
+    neg edi                                ; grab the world: it follows the mouse
+    neg esi
+    call cam_pan
+    mov eax, [rsp+20]
+    mov [ui_drag_x], eax
+    mov eax, [rsp+24]
+    mov [ui_drag_y], eax
     jmp .poll
 
 .mousedown:
@@ -425,9 +464,29 @@ main:
     xor dword [ui_feed_mode], 1
     jmp .poll
 .map_click:
-    ; a click on the world with the feeding tool: drop a pile of food there
+    ; a click on the minimap recentres the camera there (never drops food)
+    mov edi, [rsp+20]
+    mov esi, [rsp+24]
+    call minimap_focus
+    test eax, eax
+    jnz .poll
+    ; a left-drag on the world (tool off) moves the camera
     cmp dword [ui_feed_mode], 0
-    je .poll
+    jne .feed_click
+    mov edi, [rsp+20]
+    mov esi, [rsp+24]
+    call hud_blocks
+    test eax, eax
+    jnz .poll
+    mov dword [ui_drag], 1
+    mov eax, [rsp+20]
+    mov [ui_drag_x], eax
+    mov eax, [rsp+24]
+    mov [ui_drag_y], eax
+    jmp .poll
+.feed_click:
+    ; a click on the world with the feeding tool: drop a pile of food there
+    ; (fallthrough)
     mov edi, [rsp+20]
     mov esi, [rsp+24]
     call hud_blocks
@@ -565,6 +624,7 @@ do_reset:
     mov dword [ui_show_phero], 0
     mov dword [ui_show_under], 0
     mov dword [ui_world_dirty], 1
+    mov dword [ui_drag], 0
     mov dword [tick_accum], 0
     pop rbx
     ret

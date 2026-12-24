@@ -278,7 +278,8 @@ passer devant la paroi qui devrait la cacher (corrigé en MA-P4).
 | R4 | Prédateurs et alarme : araignée / fourmilion, phéromone d'alarme, soldats qui défendent (frames *attack* / *hurt*) | à faire |
 | **R5** | Creusement : tous les 256 ticks la colonie vérifie son espace (stock >= 75 % ou couvain >= 75 %), choisit la case de roche libre la plus proche du centre de la chambre concernée, un ouvrier oisif la creuse (900 ticks, animation d'attaque), la case rejoint la chambre ; capacité du stock = 50 par case (12 cases au départ -> 600), couvain 7 par case ; événement dans le journal ; monde reconstruit | **fait** |
 | **MA-souterrain** | Vue isométrique du souterrain : surface retirée, roche = terre pleine stratifiée, galeries et chambres creusées en relief, seules les fourmis dans le nid visibles | **fait** |
-| R6 | Météo : pluie, humidité, canicule | à faire |
+| R6 | Météo : pluie quotidienne par saison (RNG séparé), −4 °C, fourrage bloqué, pistes lavées, pourriture accélérée, rendu de pluie | **fait (LOT 1)** |
+| R6b | Humidité jouable, canicule, neige | à faire |
 | R7 | Colonies rivales, raids | à faire |
 
 ---
@@ -312,4 +313,5 @@ logement 1 750.
 | Outil **Nourrir** (bouton + clic gauche sur la carte, clic droit pour quitter) : pile de 200 unités sur 3x3 cases, curseur translucide, choix de la case sous le curseur avec le relief (`pick_tile`) | fait |
 | Perception : odeur de la pile jusqu'à 2 cases (niveaux 3/2/1) ; événements « repérée après N ticks », « tout est rentré en N ticks » ; panneau de suivi (rentrée / au sol / porteuses) ; compteur au-dessus du tas | fait |
 | Recrutement : alerte du nid quand la nourriture déposée rentre ; les butineuses **et les nourrices sans tâche** sortent ; les pistes (dépôt x3, sans diffusion, évaporation 1/1024, choix monotone) guident les suivantes | fait |
-| Nourriture naturelle limitante (saisons, rareté) | à faire |
+| Nourriture naturelle variée et périssable (graines, insectes, carcasses, fruits), spawn saisonnier, pluie | **fait (LOT 1)** ;
+| rareté réellement limitante (recalibrage de l'équilibrage post-LOT 1) | à faire |

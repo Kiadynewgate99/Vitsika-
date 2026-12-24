@@ -14,5 +14,8 @@
 %define DECOR_SEEDS_L 11
 %define DECOR_EGGS 12
 %define DECOR_GRAIN 13
-%define DECOR_COUNT 14
+%define DECOR_INSECT 14
+%define DECOR_CARCASS 15
+%define DECOR_FRUIT 16
+%define DECOR_COUNT 17
 
