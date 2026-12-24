@@ -838,6 +838,7 @@ static void test_movement_rules(void)
     struct ant *a = (struct ant *)ants;
     static int px[MAX_ANTS], py[MAX_ANTS], pa[MAX_ANTS], pal[MAX_ANTS];
     double len_s = 0, len_d = 0; long n_s = 0, n_d = 0;
+    long ld_n = 0, ld_d = 0, ul_n = 0, ul_d = 0;   /* straight moves, loaded vs unloaded */
     int cuts = 0, diag_tile_changes = 0, maxpatrol = 0, lost = 0, worst_gap = 0;
     long sold_ticks = 0, sold_far = 0, pi_n = 0;
     double pi_sx = 0, pi_sy = 0, pi_s2 = 0;
@@ -870,6 +871,10 @@ static void test_movement_rules(void)
             if (a[i].state == ST_SEARCH || a[i].state == ST_RETURN) {
                 double l = moved ? (dx && dy ? 1.41421356 : 1.0) : 0.0;
                 if (a[i].dir & 1) { len_d += l; n_d++; } else { len_s += l; n_s++; }
+                if (!(a[i].dir & 1)) {          /* straight headings: loaded vs unloaded speed */
+                    if (a[i].carrying) { ld_d++; if (moved) ld_n++; }
+                    else               { ul_d++; if (moved) ul_n++; }
+                }
             }
             int tx0 = px[i] >> 3, ty0 = py[i] >> 3, tx1 = a[i].x8 >> 3, ty1 = a[i].y8 >> 3;
             if (tx0 != tx1 && ty0 != ty1) {
@@ -897,6 +902,10 @@ static void test_movement_rules(void)
     double v_s = len_s / n_s, v_d = len_d / n_d;
     CHECK(v_d / v_s > 0.85 && v_d / v_s < 1.15,
           "diagonal/straight speed ratio %.3f (straight %.3f, diagonal %.3f)", v_d / v_s, v_s, v_d);
+    CHECK(ul_d > 1000 && ld_d > 1000, "loaded-speed samples: unloaded %ld loaded %ld", ul_d, ld_d);
+    double lr = (ld_d && ul_d) ? ((double)ld_n / ld_d) / ((double)ul_n / ul_d) : 0;
+    CHECK(lr > 0.75 && lr < 0.97, "loaded straight speed ratio %.3f (expected ~0.875)", lr);
+    printf("   loaded speed: %.2f of unloaded (straight headings)\n", lr);
     CHECK(sold_ticks > 0 && sold_far * 100 < sold_ticks * 8,
           "soldiers spend %ld/%ld ticks more than %d tiles from the nest", sold_far, sold_ticks, patrol_r + 4);
     check_ant_invariants("movement");

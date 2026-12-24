@@ -800,6 +800,15 @@ ant_step:
     je .timed
     cmp r12d, ST_WORK
     je .timed
+    ; a loaded ant walks slower: it stands still one tick in eight
+    ; (phase 7 is distinct from the diagonal-idle phase below)
+    cmp dword [rbx+ANT.carrying], 0
+    je .no_load_penalty
+    mov eax, [rbx+ANT.age]
+    and eax, 7
+    cmp eax, 7
+    je .ret
+.no_load_penalty:
     ; diagonal steps cover sqrt(2) tiles: idle one tick in four so the
     ; diagonal speed (~0.75) matches the straight one (~0.71 ideal)
     test dword [rbx+ANT.dir], 1
