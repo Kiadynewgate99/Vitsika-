@@ -655,6 +655,12 @@ ant_step:
     je .no_drop
     cmp dword [rbx+ANT.role], ROLE_NURSE
     jne .drop
+    mov r12d, [rbx+ANT.state]
+    cmp r12d, ST_GO_BROOD
+    je .pipeline
+    cmp r12d, ST_WORK
+    jne .drop                       ; recruited nurse carrying picked food: not in the pipeline
+.pipeline:
     dec dword [nurse_transit]       ; the unit it carried leaves the pipeline
 .drop:
     ; give the carried unit back to the tile it died on (clamped to 255)
