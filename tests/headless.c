@@ -34,6 +34,8 @@
 
 #define ST_SEARCH 0
 #define ST_IDLE 4
+#define ST_GO_BROOD 7
+#define ST_WORK 8
 #define ST_GO_EAT 9
 #define ST_DIG 10
 #define ST_GO_DIG 11
@@ -235,9 +237,14 @@ static void check_ant_invariants(const char *where)
               "%s: ant %d carrying=%d", where, i, a[i].carrying);
         CHECK(a[i].hunger >= 0 && a[i].hunger < HUNGER_MAX, "%s: ant %d hunger=%d", where, i, a[i].hunger);
         CHECK(a[i].role == ROLE_FORAGER || a[i].role == ROLE_NURSE, "%s: ant %d role=%d", where, i, a[i].role);
-        if (a[i].role == ROLE_NURSE && a[i].carrying) transit++;
-        if (a[i].role == ROLE_FORAGER && a[i].carrying)
-            CHECK(a[i].quality >= 1 && a[i].quality <= 8, "%s: forager %d carries food with quality %d", where, i, a[i].quality);
+        /* pipeline units only: a recruited nurse (still ROLE_NURSE) foraging
+           carries picked food, which was never counted in nurse_transit */
+        if (a[i].role == ROLE_NURSE && a[i].carrying &&
+            (a[i].state == ST_GO_BROOD || a[i].state == ST_WORK)) transit++;
+        if (a[i].carrying && a[i].state != ST_GO_BROOD && a[i].state != ST_WORK) {
+            int q = a[i].quality & 15;   /* bit 16 = player-dropped food */
+            CHECK(q >= 1 && q <= 8, "%s: ant %d carries picked food with quality %d", where, i, a[i].quality);
+        }
         CHECK(a[i].age >= 0 && a[i].age <= a[i].lifespan && a[i].lifespan >= MAX_AGE * 3 / 4 && a[i].lifespan < MAX_AGE * 5 / 4,
               "%s: ant %d age=%d lifespan=%d", where, i, a[i].age, a[i].lifespan);
         CHECK(a[i].energy <= ENERGY_MAX,
