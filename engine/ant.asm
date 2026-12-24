@@ -40,6 +40,7 @@ extern need_units
 extern brood_total
 extern ant_starved
 extern flow_nest
+extern flow_nest_surf
 extern flow_store
 extern flow_brood
 extern climate_update
@@ -108,6 +109,7 @@ census_health: resd 1
 census_carriers: resd 1
 food_low_flag: resd 1
 cur_hvx:       resd 1
+nav_layer:     resd 1     ; layer used by dir_open/choose_dir for the ant being decided (0 surface, 1 underground)
 cur_hvy:       resd 1
 
 section .text
@@ -262,8 +264,11 @@ spawn_ant:
     mov dword [rbx+ANT.alive], 1
     mov dword [rbx+ANT.dist], 0
     mov dword [rbx+ANT.timer], 0
-    ; always spawn on a tile centre inside the cleared 7x7 nest area:
-    ; ants only decide at centres, an off-grid ant would never decide
+    ; born underground: spawn on a tile centre of a dug tile near the nest
+    ; (retry until walkable; ants only decide at centres, off-grid would stall)
+    mov dword [rbx+ANT.layer], 1
+    mov r8d, 24
+.place_try:
     mov edi, 7
     call rng_below
     sub eax, 3
@@ -276,6 +281,23 @@ spawn_ant:
     add eax, [nest_ty]
     lea edx, [eax*8+4]
     mov [rbx+ANT.y8], edx
+    mov eax, [rbx+ANT.x8]
+    sar eax, 3
+    mov edx, [rbx+ANT.y8]
+    sar edx, 3
+    TILE_IDX rcx, rax, rdx
+    lea rax, [under_tiles]
+    cmp byte [rax+rcx], U_ROCK
+    jne .placed
+    dec r8d
+    jnz .place_try
+    mov eax, [nest_tx]
+    lea eax, [eax*8+4]
+    mov [rbx+ANT.x8], eax
+    mov eax, [nest_ty]
+    lea eax, [eax*8+4]
+    mov [rbx+ANT.y8], eax
+.placed:
     mov edi, 8
     call rng_below
     mov [rbx+ANT.dir], eax
@@ -376,7 +398,10 @@ init_colony:
     jne .place
     mov dword [rbx+ANT.caste], CASTE_SOLDIER
 .place:
-    ; spawn on a tile centre of the cleared 7x7 nest area
+    mov r14d, 24
+.place_try:
+    ; spawn on a tile centre near the nest: a dug tile for workers,
+    ; anywhere in the surface clearing for soldiers (surface duty)
     mov edi, 7
     call rng_below
     sub eax, 3
@@ -389,11 +414,37 @@ init_colony:
     add eax, [nest_ty]
     lea r12d, [eax*8+4]
     mov [rbx+ANT.y8], r12d
+    cmp dword [rbx+ANT.caste], CASTE_SOLDIER
+    je .placed
+    mov eax, [rbx+ANT.x8]
+    sar eax, 3
+    mov edx, [rbx+ANT.y8]
+    sar edx, 3
+    TILE_IDX rcx, rax, rdx
+    lea rax, [under_tiles]
+    cmp byte [rax+rcx], U_ROCK
+    jne .placed
+    dec r14d
+    jnz .place_try
+    mov eax, [nest_tx]
+    lea eax, [eax*8+4]
+    mov [rbx+ANT.x8], eax
+    mov eax, [nest_ty]
+    lea eax, [eax*8+4]
+    mov [rbx+ANT.y8], eax
+.placed:
     mov edi, 8
     call rng_below
     mov [rbx+ANT.dir], eax
 .common:
     mov dword [rbx+ANT.state], ST_IDLE
+    cmp dword [rbx+ANT.caste], CASTE_SOLDIER
+    je .layer_surface
+    mov dword [rbx+ANT.layer], 1    ; queen and workers start underground
+    jmp .layer_done
+.layer_surface:
+    mov dword [rbx+ANT.layer], 0
+.layer_done:
     mov dword [rbx+ANT.energy], ENERGY_MAX
     mov dword [rbx+ANT.carrying], 0
     mov edi, MAX_AGE*3/4        ; mixed-age colony (never older than the shortest lifespan)
@@ -447,9 +498,11 @@ food_deposit_amount:
 
 ; ---------------------------------------------------------------
 ; dir_open(edi = tx, esi = ty, edx = dir) -> eax = 1 if a full step from
-; tile (tx,ty) in that direction is legal: inside the grid, target not
-; stone and, for a diagonal, no cutting across the corner of two stones.
-; Leaf routine: clobbers rax, rcx, r8-r11 only.
+; tile (tx,ty) in that direction is legal in the current nav_layer:
+; inside the grid, target walkable (surface: not T_STONE; underground:
+; not U_ROCK) and, for a diagonal, no cutting across the corner of two
+; blocked tiles.
+; Leaf routine: clobbers rax, rcx, rdx, r8-r11 only.
 ; ---------------------------------------------------------------
 dir_open:
     lea rax, [dir_dx8]
@@ -468,14 +521,25 @@ dir_open:
     jl .no
     cmp r11d, GRID_H-1
     jg .no
+    cmp dword [nav_layer], 1
+    je .under_open
     lea rcx, [terrain]
     TILE_IDX rax, r10, r11
     cmp byte [rcx+rax], T_STONE
     je .no
+    jmp .corner
+.under_open:
+    lea rcx, [under_tiles]
+    TILE_IDX rax, r10, r11
+    cmp byte [rcx+rax], U_ROCK
+    je .no
+.corner:
     test r8d, r8d
     jz .yes
     test r9d, r9d
     jz .yes
+    cmp dword [nav_layer], 1
+    je .corner_under
     mov eax, esi                ; (ntx, ty)
     imul eax, GRID_W
     add eax, r10d
@@ -485,6 +549,19 @@ dir_open:
     imul eax, GRID_W
     add eax, edi
     cmp byte [rcx+rax], T_STONE
+    je .no
+    jmp .yes
+.corner_under:
+    lea rcx, [under_tiles]
+    mov eax, esi                ; (ntx, ty)
+    imul eax, GRID_W
+    add eax, r10d
+    cmp byte [rcx+rax], U_ROCK
+    je .no
+    mov eax, r11d               ; (tx, nty)
+    imul eax, GRID_W
+    add eax, edi
+    cmp byte [rcx+rax], U_ROCK
     je .no
 .yes:
     mov eax, 1
@@ -504,6 +581,8 @@ ant_pick_free_dir:
     push r13
     push r14
     push r15
+    mov eax, [rbx+ANT.layer]
+    mov [nav_layer], eax
     mov r12d, [rbx+ANT.dir]     ; curdir
     mov r13d, [rbx+ANT.x8]
     mov r14d, [rbx+ANT.y8]
@@ -714,6 +793,8 @@ ant_step:
     jnz .ret                    ; entered COLLECT/UNLOAD: no move
     ; a heading is only ever committed at a centre, and only if the whole
     ; step is legal there: ants never bounce mid-tile and so stay on the grid
+    mov eax, [rbx+ANT.layer]
+    mov [nav_layer], eax
     mov edi, [rbx+ANT.x8]
     sar edi, 3
     mov esi, [rbx+ANT.y8]
@@ -750,11 +831,22 @@ ant_step:
     jl .blocked
     cmp eax, GRID_H-1
     jg .blocked
+    ; legality follows the ant's layer: surface walks on non-stone terrain,
+    ; underground walks only inside dug tiles (galleries/chambers)
+    cmp dword [rbx+ANT.layer], 1
+    je .check_under
     TILE_IDX rcx, r14, rax
     lea rdx, [terrain]
     cmp byte [rdx+rcx], T_STONE
     je .blocked
-    ; no cutting across the corner of two stones: when the step changes
+    jmp .check_corner
+.check_under:
+    TILE_IDX rcx, r14, rax
+    lea rdx, [under_tiles]
+    cmp byte [rdx+rcx], U_ROCK
+    je .blocked
+.check_corner:
+    ; no cutting across the corner of two blocked tiles: when the step changes
     ; both tile coordinates, both orthogonal neighbours must be open
     mov r8d, [rbx+ANT.x8]
     sar r8d, 3                  ; current tx
@@ -765,10 +857,19 @@ ant_step:
     cmp r9d, eax
     je .do_move
     TILE_IDX r10, r14, r9       ; (ttx, ty)
+    cmp dword [rbx+ANT.layer], 1
+    je .corner_under_step
     cmp byte [rdx+r10], T_STONE
     je .blocked
     TILE_IDX r10, r8, rax       ; (tx, tty)
     cmp byte [rdx+r10], T_STONE
+    jne .do_move
+    jmp .blocked
+.corner_under_step:
+    cmp byte [rdx+r10], U_ROCK
+    je .blocked
+    TILE_IDX r10, r8, rax       ; (tx, tty)
+    cmp byte [rdx+r10], U_ROCK
     jne .do_move
 .blocked:
     ; safety net (cannot happen after the centre check): walk back to the
@@ -813,7 +914,49 @@ ant_decide:
     mov [cur_hvx], eax
     mov eax, [rbx+ANT.hvy]
     mov [cur_hvy], eax
+    mov eax, [rbx+ANT.layer]
+    mov [nav_layer], eax
     mov eax, [rbx+ANT.state]
+    ; layer transitions: SEARCH underground means "leave the nest";
+    ; nest jobs (store/brood/dig) from the surface must enter first
+    cmp eax, ST_SEARCH
+    je .maybe_exit
+    cmp eax, ST_GO_STORE
+    je .maybe_enter
+    cmp eax, ST_GO_BROOD
+    je .maybe_enter
+    cmp eax, ST_GO_DIG
+    je .maybe_enter
+    jmp .dispatch
+.maybe_exit:
+    cmp dword [rbx+ANT.layer], 1
+    jne .forager
+    lea rdx, [flow_nest]
+    call ant_nav
+    test eax, eax
+    jz .ret0
+    mov dword [rbx+ANT.layer], 0
+    mov [nav_layer], 0
+    jmp .forager
+.maybe_enter:
+    cmp dword [rbx+ANT.layer], 1
+    je .dispatch
+    cmp r12d, [nest_tx]
+    jne .enter_travel
+    cmp r13d, [nest_ty]
+    jne .enter_travel
+    mov dword [rbx+ANT.layer], 1
+    mov [nav_layer], 1
+    jmp .dispatch
+.enter_travel:
+    lea rdx, [flow_nest_surf]
+    call ant_nav
+    test eax, eax
+    jz .ret0
+    mov dword [rbx+ANT.layer], 1
+    mov [nav_layer], 1
+    jmp .dispatch
+.dispatch:
     cmp eax, ST_GO_EAT
     je .go_eat
     cmp eax, ST_GO_STORE
@@ -829,6 +972,19 @@ ant_decide:
     jmp .forager
 
 .soldier:
+    cmp dword [rbx+ANT.layer], 1
+    jne .soldier_hunger
+    cmp dword [rbx+ANT.hunger], HUNGER_EAT
+    jae .soldier_hunger
+    lea rdx, [flow_nest]            ; ate underground: go back on surface duty
+    call ant_nav
+    test eax, eax
+    jz .ret0
+    mov dword [rbx+ANT.layer], 0
+    mov [nav_layer], 0
+    xor eax, eax
+    jmp .out
+.soldier_hunger:
     cmp dword [rbx+ANT.hunger], HUNGER_EAT
     jb .patrol
     mov dword [rbx+ANT.state], ST_GO_EAT
@@ -900,6 +1056,10 @@ ant_decide:
     cmp dword [forage_ok], 0
     je .patrol
     mov dword [rbx+ANT.state], ST_SEARCH
+    cmp dword [rbx+ANT.layer], 1
+    jne .forager                    ; underground: exit via .maybe_exit next centre
+    xor eax, eax
+    jmp .out
 
 ; ---- foragers (SEARCH / RETURN) ----
 .forager:
@@ -987,6 +1147,8 @@ ant_decide:
     jne .not_nest
     cmp r13d, [nest_ty]
     jne .not_nest
+    mov dword [rbx+ANT.layer], 1    ; through the entrance: unload underground
+    mov [nav_layer], 1
     mov dword [rbx+ANT.state], ST_UNLOAD
     mov dword [rbx+ANT.timer], 6
     mov eax, 1
@@ -1016,6 +1178,13 @@ ant_decide:
     add eax, edx
     cmp eax, NEST_SIGHT
     jg .far
+    cmp dword [rbx+ANT.layer], 1
+    je .near_under
+    lea rdx, [flow_nest_surf]       ; surface: exact descent to the entrance tile
+    call ant_nav
+    xor eax, eax
+    jmp .out
+.near_under:
     lea rdx, [flow_nest]
     call ant_nav
     xor eax, eax
@@ -1049,6 +1218,15 @@ ant_decide:
     mov eax, 1
     jmp .out
 .go_eat:
+    cmp dword [rbx+ANT.layer], 1
+    je .eat_under
+    cmp r12d, [nest_tx]             ; surface ant (soldier): reach the entrance first
+    jne .eat_travel
+    cmp r13d, [nest_ty]
+    jne .eat_travel
+    mov dword [rbx+ANT.layer], 1
+    mov [nav_layer], 1
+.eat_under:
     lea rdx, [flow_nest]
     call ant_nav
     test eax, eax
@@ -1058,6 +1236,14 @@ ant_decide:
     call try_eat
     mov eax, 1
     jmp .out
+.eat_travel:
+    lea rdx, [flow_nest_surf]
+    call ant_nav
+    test eax, eax
+    jz .ret0
+    mov dword [rbx+ANT.layer], 1
+    mov [nav_layer], 1
+    jmp .eat_under
 .go_store:
     lea rdx, [flow_store]
     call ant_nav
@@ -1110,6 +1296,8 @@ ant_decide:
 ; -> eax = 1 when the ant stands on the field's target, else it picks the
 ; steepest-descent heading and returns 0.
 ant_nav:
+    mov eax, [rbx+ANT.layer]
+    mov [nav_layer], eax
     movzx eax, byte [rdx+r14]
     test eax, eax
     jz .arrived
@@ -1239,11 +1427,21 @@ cand_weight:
     push rdi
     push rsi
     TILE_IDX rax, rdi, rsi
+    cmp dword [nav_layer], 1
+    je .cw_under
     lea rcx, [terrain]
     cmp byte [rcx+rax], T_STONE
     pop rsi
     pop rdi
     je .zero
+    jmp .cw_ok
+.cw_under:
+    lea rcx, [under_tiles]
+    cmp byte [rcx+rax], U_ROCK
+    pop rsi
+    pop rdi
+    je .zero
+.cw_ok:
     cmp r13d, 0
     je .food_mode
     cmp r13d, 2

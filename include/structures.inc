@@ -21,6 +21,7 @@ struc ANT
     .role     resd 1     ; ROLE_*
     .job      resd 1     ; dig job slot while excavating
     .quality  resd 1     ; richness (1..8) of the food source this ant is carrying from
+    .layer    resd 1     ; 0 = surface, 1 = underground (nest); movement legality follows the layer
 endstruc
 ; ANT_size = (computed)
 

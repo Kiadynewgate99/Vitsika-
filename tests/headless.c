@@ -145,6 +145,7 @@ struct ant {
     int lifespan, x8, y8, dir, state, energy, carrying;
     int age, alive, dist, timer, caste;
     int hunger, hvx, hvy, role, job, quality;
+    int layer;            /* 0 surface, 1 underground */
 };
 
 static int failures = 0;
@@ -237,6 +238,9 @@ static void check_ant_invariants(const char *where)
               "%s: ant %d carrying=%d", where, i, a[i].carrying);
         CHECK(a[i].hunger >= 0 && a[i].hunger < HUNGER_MAX, "%s: ant %d hunger=%d", where, i, a[i].hunger);
         CHECK(a[i].role == ROLE_FORAGER || a[i].role == ROLE_NURSE, "%s: ant %d role=%d", where, i, a[i].role);
+        CHECK(a[i].layer == 0 || a[i].layer == 1, "%s: ant %d layer=%d", where, i, a[i].layer);
+        if (a[i].caste == CASTE_QUEEN)
+            CHECK(a[i].layer == 1, "%s: queen layer=%d", where, a[i].layer);
         /* pipeline units only: a recruited nurse (still ROLE_NURSE) foraging
            carries picked food, which was never counted in nurse_transit */
         if (a[i].role == ROLE_NURSE && a[i].carrying &&
@@ -256,6 +260,9 @@ static void check_ant_invariants(const char *where)
             if (a[i].caste != CASTE_QUEEN)
                 CHECK(terrain[idx] != 2 /* T_STONE */,
                       "%s: ant %d stands on stone tile (%d,%d)", where, i, tx, ty);
+            if (a[i].layer == 1)
+                CHECK(under_tiles[idx] != U_ROCK,
+                      "%s: underground ant %d stands on rock (%d,%d)", where, i, tx, ty);
         }
     }
     CHECK(queens == 1, "%s: %d queens alive", where, queens);
@@ -871,6 +878,37 @@ static void test_movement_rules(void)
            worst_gap, diag_tile_changes, v_d / v_s, 100.0 * sold_far / sold_ticks, maxpatrol);
 }
 
+static void test_layers(void)
+{
+    /* two navigable layers: surface ants walk on terrain, underground ants
+       only inside dug tiles; both populations exist while the colony runs */
+    fresh_colony(777);
+    struct ant *a = (struct ant *)ants;
+    CHECK(a[0].caste == CASTE_QUEEN && a[0].layer == 1, "queen layer=%d", a[0].layer);
+    for (int i = 1; i < INIT_ANTS; i++)
+        if (a[i].caste == CASTE_SOLDIER)
+            CHECK(a[i].layer == 0, "soldier %d spawns underground (layer=%d)", i, a[i].layer);
+    int saw_search_surface = 0;
+    for (int t = 1; t <= 30000; t++) {
+        sim_tick_all();
+        if (t % 1000 == 0) {
+            int surf = 0, under = 0;
+            for (int i = 0; i < ant_count; i++) {
+                if (!a[i].alive || a[i].caste == CASTE_QUEEN) continue;
+                int idx = (a[i].y8 >> 3) * GRID_W + (a[i].x8 >> 3);
+                if (a[i].layer == 1) { under++; CHECK(under_tiles[idx] != U_ROCK, "t=%d ant %d underground on rock", t, i); }
+                else { surf++; CHECK(terrain[idx] != 2, "t=%d ant %d on surface stone", t, i);
+                       if (a[i].state == ST_SEARCH) saw_search_surface = 1; }
+            }
+            CHECK(surf > 0 && under > 0, "t=%d: surface=%d underground=%d", t, surf, under);
+        }
+    }
+    CHECK(saw_search_surface, "no surface SEARCH ant ever sampled");
+    check_ant_invariants("layers");
+    check_guards("layers");
+    printf("ok layers: queen+workers underground, soldiers/foragers on surface, both layers populated\n");
+}
+
 static void test_simulation_1m(void)
 {
     fill_guards();
@@ -953,6 +991,7 @@ int main(void)
     test_recruitment();
     test_foraging_speed();
     test_movement_rules();
+    test_layers();
     test_simulation_1m();
     if (failures) {
         printf("FAILED: %d failure(s)\n", failures);

@@ -29,6 +29,8 @@ extern food_reset
 extern flow_build
 extern chambers_recount
 extern flow_nest
+extern flow_nest_surf
+extern flow_layer
 extern flow_store
 extern flow_brood
 
@@ -288,6 +290,7 @@ clear_carved:
 ; build_flows(): BFS distance fields to the nest, the food store and the brood chamber
 build_flows:
     sub rsp, 8
+    mov dword [flow_layer], 1       ; underground fields (nest interior)
     lea rdi, [flow_nest]
     mov esi, [nest_tx]
     mov edx, [nest_ty]
@@ -299,6 +302,11 @@ build_flows:
     lea rdi, [flow_brood]
     mov esi, BROOD_TX
     mov edx, BROOD_TY
+    call flow_build
+    mov dword [flow_layer], 0       ; surface field to the nest entrance
+    lea rdi, [flow_nest_surf]
+    mov esi, [nest_tx]
+    mov edx, [nest_ty]
     call flow_build
     add rsp, 8
     ret

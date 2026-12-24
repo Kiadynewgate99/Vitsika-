@@ -1330,16 +1330,13 @@ draw_ants:
     cmp dword [rbx+ANT.alive], 0
     je .next
     cmp dword [ui_show_under], 0
-    je .shown
-    mov eax, [rbx+ANT.y8]           ; underground: surface ants are out of sight
-    sar eax, 3
-    imul eax, GRID_W
-    mov edx, [rbx+ANT.x8]
-    sar edx, 3
-    add eax, edx
-    lea rdx, [under_tiles]
-    cmp byte [rdx+rax], U_ROCK
-    je .next
+    jne .want_under
+    cmp dword [rbx+ANT.layer], 0    ; surface view: underground ants are out of sight
+    jne .next
+    jmp .shown
+.want_under:
+    cmp dword [rbx+ANT.layer], 1
+    jne .next
 .shown:
     mov eax, [rbx+ANT.x8]
     mov edx, [rbx+ANT.y8]
