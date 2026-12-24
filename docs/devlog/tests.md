@@ -93,3 +93,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-24 08:20 — test flux BFS: cohérence des 4455 tuiles
 - 2026-12-24 08:46 — test creusement parallèle: 3 tuiles, 3 ouvriers
 - 2026-12-24 09:13 — test nouvelle chambre: connectivité complète
+- 2026-12-24 09:40 — test dépôt nourriture: 200/200 livrées, alertes
