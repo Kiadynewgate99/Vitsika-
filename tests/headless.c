@@ -692,10 +692,14 @@ static void test_food_drop(void)
     for (int t = 0; t < 600; t++) sim_tick_all();       /* the last carriers arrive */
     CHECK(drop_delivered >= units - 6 && drop_delivered <= units,
           "delivered %d of %d units of dropped food", drop_delivered, units);
-    check_ant_invariants("food drop");
-    check_guards("food drop");
     printf("ok food_drop: noticed after %d ticks, half home at %d, emptied at %d, peak %d units / 500 ticks, delivered %d/%d, alert %d\n",
            noticed, half, done, peak, drop_delivered, units, maxrec);
+    /* a second drop starts its own statistics (per-drop, not cumulative) */
+    int units2 = food_drop(idx);
+    CHECK(units2 == units && drop_total == units2 && drop_delivered == 0 && drop_active == 1,
+          "second drop stats: total=%d delivered=%d", drop_total, drop_delivered);
+    check_ant_invariants("food drop");
+    check_guards("food drop");
 }
 
 static void test_lifecycle(void)

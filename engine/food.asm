@@ -125,7 +125,8 @@ food_drop:
     mov [drop_tick], eax
     mov [drop_idx], r12d
     mov dword [drop_noticed], 0
-    add [drop_total], r10d
+    mov [drop_total], r10d           ; per-drop statistics (not cumulative across drops)
+    mov dword [drop_delivered], 0
     mov edi, EVT_DROP
     mov esi, r10d
     call evt_push
