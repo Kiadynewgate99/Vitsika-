@@ -29,6 +29,7 @@ extern ui_world_dirty
 extern ants
 extern ant_count
 extern evt_push
+extern build_flows
 extern dir_dx8
 extern dir_dy8
 extern dir_open
@@ -68,6 +69,8 @@ global corpse_push
 global ant_starved
 global brood
 global flow_nest
+global flow_nest_surf
+global flow_layer
 global flow_store
 global flow_brood
 global climate_update
@@ -105,8 +108,10 @@ ant_starved:   resd 1
 egg_timer:     resd 1
 brood:         resb BR_size*BROOD_MAX
 flow_nest:     resb GRID_CELLS
+flow_nest_surf: resb GRID_CELLS     ; surface BFS to the nest entrance (returning foragers)
 flow_store:    resb GRID_CELLS
 flow_brood:    resb GRID_CELLS
+flow_layer:    resd 1               ; layer flow_build walks: 0 surface terrain, 1 underground tiles
 flow_queue:    resw GRID_CELLS
 flow_dig:      resb GRID_CELLS*MAX_JOBS
 dig_queue:     resd 3*DIG_QUEUE_MAX
@@ -740,6 +745,7 @@ dig_take_job:
     div ecx
     mov esi, edx
     mov edx, eax
+    mov dword [flow_layer], 1
     call flow_build
     mov eax, r12d
     jmp .out
@@ -802,6 +808,9 @@ dig_finish:
     inc dword [dug_total]
     push rsi
     call chambers_recount
+    pop rsi
+    push rsi
+    call build_flows                ; new tiles must become reachable in every flow field
     pop rsi
     mov dword [ui_world_dirty], 1
     cmp esi, U_TUNNEL
@@ -1101,7 +1110,8 @@ queen_tick:
     ret
 
 ; flow_build(rdi = field, esi = target tx, edx = target ty): BFS distance
-; from the target over non-stone tiles (4-neighbourhood), 255 = unreachable.
+; from the target over dug tiles (underground layer, 4-neighbourhood),
+; 255 = unreachable. All flow fields navigate inside the nest.
 flow_build:
     push rbx
     push r12
@@ -1150,9 +1160,17 @@ flow_build:
     jg .skip
     imul eax, GRID_W
     add eax, edx                     ; nidx
+    cmp dword [flow_layer], 1
+    je .nb_under
     lea rdx, [terrain]
     cmp byte [rdx+rax], T_STONE
     je .skip
+    jmp .nb_ok
+.nb_under:
+    lea rdx, [under_tiles]
+    cmp byte [rdx+rax], U_ROCK
+    je .skip
+.nb_ok:
     cmp byte [r12+rax], 255
     jne .skip
     lea edx, [r10+1]
