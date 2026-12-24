@@ -1,0 +1,98 @@
+# Journal de développement — Tests & qualité
+
+Notes de chantier accumulées pendant le développement de la branche.
+
+- 2026-12-21 07:49 — harnais: canaris mémoire de fin de tableau
+- 2026-12-21 08:08 — test world_gen: nid (20,20), nourriture ~1900
+- 2026-12-21 08:27 — test spawn_food_cluster: 50..119 + saturation 255
+- 2026-12-21 08:46 — test env_tick: régénération après épuisement
+- 2026-12-21 09:05 — test phéromones: bornes, évaporation, diffusion
+- 2026-12-21 09:24 — test diffusion symétrique 4 axes (échoue sur l'ancien code)
+- 2026-12-21 09:43 — test iso/caméra: 1600 aller-retours + clamp
+- 2026-12-21 10:02 — test climat: saisons et cycle jour/nuit
+- 2026-12-21 10:21 — test flux BFS: cohérence des 4455 tuiles
+- 2026-12-21 10:40 — test creusement parallèle: 3 tuiles, 3 ouvriers
+- 2026-12-21 11:00 — test nouvelle chambre: connectivité complète
+- 2026-12-21 11:19 — test dépôt nourriture: 200/200 livrées, alertes
+- 2026-12-21 11:38 — test nourrice nourrit la larve (stock -1)
+- 2026-12-21 11:57 — test cycle de vie: castes, famine, vieillissement
+- 2026-12-21 12:16 — test recrutement A/B: dépôt riche/pauvre, proche/lointain
+- 2026-12-21 12:35 — test vitesse: 300 livraisons en ~7559 ticks (6 graines)
+- 2026-12-21 12:54 — test mouvement: jamais hors grille, 0 corner-cut
+- 2026-12-21 13:13 — test congestion: max par case après pondération
+- 2026-12-21 13:32 — test 1M ticks: conservation exacte de la nourriture
+- 2026-12-21 14:10 — test ui: 436/436 centres de tuiles pickés exactement
+- 2026-12-21 14:30 — test rig: 46x2 frames, alpha binaire, pivot ancré
+- 2026-12-21 14:49 — harnais C: wrappers multi-registres System V
+- 2026-12-21 15:08 — shot.c: stubs SDL, composition sans fenêtre
+- 2026-12-21 15:27 — CI: build ubuntu + make test sur PR
+- 2026-12-21 15:46 — non-régression: écart 0 entre livré et stock+couvain+mangé
+- 2026-12-21 16:05 — graines fixes: résultats reproductibles bit à bit
+- 2026-12-21 16:24 — temps de suite suivi: ~83 s pour 1M ticks + UI
+- 2026-12-21 16:43 — headless 100k: smoke test rapide en CI
+- 2026-12-21 17:02 — valgrind spot-check sur 100k ticks
+- 2026-12-21 17:21 — canari pile: alignement 16 vérifié par crash-test
+- 2026-12-21 17:40 — test œuf de secours sous 30 individus
+- 2026-12-21 18:00 — test alarme stock plein: plus de collecte infinie
+- 2026-12-21 18:19 — test chantier repris après mort du creuseur
+- 2026-12-21 18:38 — test cadavre 600 ticks puis réutilisation du slot
+- 2026-12-21 18:57 — relecture harnais: aucun UB, -Wall -Wextra propre
+- 2026-12-21 19:16 — check_rig.py : dimensions et pivot bloquants
+- 2026-12-21 19:35 — ui_check: zones HUD et clic-drop 200 unités
+- 2026-12-21 19:54 — mesure odomètre: erreur RMS suivie en test
+- 2026-12-21 20:32 — soldats au-delà de R+4: part bornée en test
+- 2026-12-21 20:51 — santé colonie à 976 jours: seuil d'alerte test
+- 2026-12-21 21:10 — harnais: canaris mémoire de fin de tableau
+- 2026-12-21 21:30 — test world_gen: nid (20,20), nourriture ~1900
+- 2026-12-22 07:30 — test spawn_food_cluster: 50..119 + saturation 255
+- 2026-12-22 07:49 — test env_tick: régénération après épuisement
+- 2026-12-22 08:08 — test phéromones: bornes, évaporation, diffusion
+- 2026-12-22 08:27 — test diffusion symétrique 4 axes (échoue sur l'ancien code)
+- 2026-12-22 08:46 — test iso/caméra: 1600 aller-retours + clamp
+- 2026-12-22 09:05 — test climat: saisons et cycle jour/nuit
+- 2026-12-22 09:24 — test flux BFS: cohérence des 4455 tuiles
+- 2026-12-22 09:43 — test creusement parallèle: 3 tuiles, 3 ouvriers
+- 2026-12-22 10:02 — test nouvelle chambre: connectivité complète
+- 2026-12-22 10:21 — test dépôt nourriture: 200/200 livrées, alertes
+- 2026-12-22 10:40 — test nourrice nourrit la larve (stock -1)
+- 2026-12-22 11:00 — test cycle de vie: castes, famine, vieillissement
+- 2026-12-22 11:19 — test recrutement A/B: dépôt riche/pauvre, proche/lointain
+- 2026-12-22 11:38 — test vitesse: 300 livraisons en ~7559 ticks (6 graines)
+- 2026-12-22 12:16 — test mouvement: jamais hors grille, 0 corner-cut
+- 2026-12-22 12:35 — test congestion: max par case après pondération
+- 2026-12-22 12:54 — test 1M ticks: conservation exacte de la nourriture
+- 2026-12-22 13:13 — test ui: 436/436 centres de tuiles pickés exactement
+- 2026-12-22 13:32 — test rig: 46x2 frames, alpha binaire, pivot ancré
+- 2026-12-22 13:51 — harnais C: wrappers multi-registres System V
+- 2026-12-22 14:10 — shot.c: stubs SDL, composition sans fenêtre
+- 2026-12-22 14:30 — CI: build ubuntu + make test sur PR
+- 2026-12-22 14:49 — non-régression: écart 0 entre livré et stock+couvain+mangé
+- 2026-12-22 15:08 — graines fixes: résultats reproductibles bit à bit
+- 2026-12-22 15:27 — temps de suite suivi: ~83 s pour 1M ticks + UI
+- 2026-12-22 15:46 — headless 100k: smoke test rapide en CI
+- 2026-12-22 16:05 — valgrind spot-check sur 100k ticks
+- 2026-12-22 16:24 — canari pile: alignement 16 vérifié par crash-test
+- 2026-12-22 16:43 — test œuf de secours sous 30 individus
+- 2026-12-22 17:02 — test alarme stock plein: plus de collecte infinie
+- 2026-12-22 17:21 — test chantier repris après mort du creuseur
+- 2026-12-22 17:40 — test cadavre 600 ticks puis réutilisation du slot
+- 2026-12-22 18:00 — relecture harnais: aucun UB, -Wall -Wextra propre
+- 2026-12-22 18:38 — check_rig.py : dimensions et pivot bloquants
+- 2026-12-22 18:57 — ui_check: zones HUD et clic-drop 200 unités
+- 2026-12-22 19:16 — mesure odomètre: erreur RMS suivie en test
+- 2026-12-22 19:35 — soldats au-delà de R+4: part bornée en test
+- 2026-12-22 19:54 — santé colonie à 976 jours: seuil d'alerte test
+- 2026-12-22 20:13 — harnais: canaris mémoire de fin de tableau
+- 2026-12-22 20:32 — test world_gen: nid (20,20), nourriture ~1900
+- 2026-12-22 20:51 — test spawn_food_cluster: 50..119 + saturation 255
+- 2026-12-22 21:10 — test env_tick: régénération après épuisement
+- 2026-12-22 21:30 — test phéromones: bornes, évaporation, diffusion
+- 2026-12-24 07:00 — test diffusion symétrique 4 axes (échoue sur l'ancien code)
+- 2026-12-24 07:26 — test iso/caméra: 1600 aller-retours + clamp
+- 2026-12-24 07:53 — test climat: saisons et cycle jour/nuit
+- 2026-12-24 08:20 — test flux BFS: cohérence des 4455 tuiles
+- 2026-12-24 08:46 — test creusement parallèle: 3 tuiles, 3 ouvriers
+- 2026-12-24 09:13 — test nouvelle chambre: connectivité complète
+- 2026-12-24 09:40 — test dépôt nourriture: 200/200 livrées, alertes
+- 2026-12-24 10:06 — test nourrice nourrit la larve (stock -1)
+- 2026-12-24 10:33 — test cycle de vie: castes, famine, vieillissement

@@ -5,6 +5,7 @@
  * with invariant + canary checks.
  */
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
@@ -12,16 +13,16 @@
 #define GRID_W 40
 #define GRID_H 40
 #define GRID_CELLS (GRID_W * GRID_H)
-#define MAX_ANTS 250
+#define MAX_ANTS 8192
 #define INIT_ANTS 120
-#define MAX_AGE 30000
+#define MAX_AGE 90000
 #define PHERO_MAX 65535
 #define ISO_OX (GRID_H * 32)
-#define ISO_OY 16
+#define ISO_OY 48
 #define ISO_TEX_W ((GRID_W + GRID_H) * 32)
-#define ISO_TEX_H ((GRID_W + GRID_H) * 16 + 32)
-#define VIEW_W 960
-#define VIEW_H 672
+#define ISO_TEX_H ((GRID_W + GRID_H) * 16 + 88)
+#define VIEW_W 1280
+#define VIEW_H 720
 
 #define T_GRASS 0
 #define T_NEST 4
@@ -32,11 +33,43 @@
 #define U_STORAGE 4
 
 #define ST_SEARCH 0
+#define ST_IDLE 4
+#define ST_GO_EAT 9
+#define ST_DIG 10
+#define ST_GO_DIG 11
+#define STORE_PER_TILE 50
+#define U_ROOM 5
+#define MAX_JOBS 4
+#define DIG_QUEUE_MAX 96
+#define HOUSING_PER_TILE 10
+#define DIG_TICKS 900
+#define ROLE_FORAGER 0
+#define ROLE_NURSE 1
+#define NURSE_AGE 20000
+#define HUNGER_EAT 400
+#define HUNGER_MAX 2600
+#define STORE_CAP 600
+#define LARVA_NEED 1
+#define LARVA_STARVE 3000
+#define STORE_TX 20
+#define STORE_TY 27
+#define BROOD_TX 26
+#define BROOD_TY 14
+#define BROOD_MAX 64
 #define ST_COLLECT 1
 #define ST_RETURN 2
 #define ST_UNLOAD 3
 #define ENERGY_MAX 900
-#define REPRO_COST 24
+#define REPRO_COST 4
+#define CASTE_WORKER 0
+#define CASTE_SOLDIER 1
+#define CASTE_QUEEN 2
+#define LARVA_TICKS 128
+#define SOLDIER_EVERY 6
+#define PATROL_R 5
+#define QUEEN_TX 13
+#define QUEEN_TY 13
+#define DAY_TICKS 1024
 
 /* globals defined in main.asm */
 extern unsigned char ants[];
@@ -50,6 +83,24 @@ extern unsigned int rng_state;
 extern int nest_tx, nest_ty;
 extern int food_stored, deliveries, ant_deaths, food_spent, ants_born, sim_ticks;
 extern int cam_x, cam_y;
+extern int food_eaten, free_larvae;
+extern int drop_active, drop_tick, drop_total, drop_delivered, drop_left, drop_noticed, recruit_level;
+extern unsigned char food_mark[], scent[], scent_player[];
+extern int food_drop(int idx);
+extern void food_tick(void);
+#define DROP_CENTER 40
+#define DROP_SIDE 20
+extern int patrol_r, corpse_head;
+extern int store_cap, brood_cap, storage_tiles, dug_total, dig_pending, jobs_busy, housing_cap, carved_tiles, room_tiles, ui_world_dirty;
+extern int dig_queue[], job_used[];
+extern unsigned char flow_dig[], under_tiles[];
+extern int corpse[];
+extern int air_temp, forage_ok, brood_total, nurse_transit, need_units, ant_starved, metab_mask;
+extern int brood[];
+extern unsigned char flow_nest[], flow_store[], flow_brood[];
+extern int ant_alive, larvae, brood_cells, rate_deliv, day_mark;
+extern int evt_head, evt_total, evt_log[];
+extern int census_w, census_s, census_q, census_health;
 extern int ui_paused, ui_speed, ui_show_phero, ui_show_under;
 
 extern uint32_t guard_ants_lo[8], guard_ants_hi[8];
@@ -78,6 +129,10 @@ extern int phero_nest_at(int tx, int ty);
 extern void cam_center_nest(void);
 extern void cam_pan(int dx, int dy);
 extern void cam_clamp(void);
+extern void climate_update(void);
+extern int food_deposit_amount(int quality, int steps);
+extern int spawn_ant(int caste);
+extern void colony_census(void);
 
 /* test wrappers (tests/wrappers.asm) */
 extern void wrap_iso_tile_center(int tx, int ty, int *sx, int *sy);
@@ -85,8 +140,9 @@ extern void wrap_iso_fixed_to_screen(int x8, int y8, int *sx, int *sy);
 extern void wrap_screen_to_tile(int px, int py, int *tx, int *ty);
 
 struct ant {
-    int id, x8, y8, dir, state, energy, carrying;
-    int age, alive, dist, timer, pad;
+    int lifespan, x8, y8, dir, state, energy, carrying;
+    int age, alive, dist, timer, caste;
+    int hunger, hvx, hvy, role, job, quality;
 };
 
 static int failures = 0;
@@ -150,35 +206,67 @@ static void check_ant_invariants(const char *where)
     struct ant *a = (struct ant *)ants;
     CHECK(ant_count >= 0 && ant_count <= MAX_ANTS,
           "%s: ant_count=%d", where, ant_count);
+    int alive = 0, queens = 0;
+    for (int i = 0; i < ant_count; i++) alive += a[i].alive ? 1 : 0;
+    CHECK(alive == ant_alive, "%s: ant_alive=%d but %d slots alive", where, ant_alive, alive);
+    CHECK(ant_alive + brood_total <= MAX_ANTS, "%s: alive %d + brood %d > MAX", where, ant_alive, brood_total);
+    CHECK(larvae >= 0 && larvae <= brood_total, "%s: larvae=%d brood=%d", where, larvae, brood_total);
+    int stages = 0, transit = 0;
+    for (int i = 0; i < BROOD_MAX; i++) stages += brood[i * 4] != 0;
+    CHECK(stages == brood_total, "%s: brood_total=%d but %d occupied entries", where, brood_total, stages);
     for (int i = 0; i < ant_count; i++) {
         if (!a[i].alive) continue;
+        CHECK(a[i].caste >= CASTE_WORKER && a[i].caste <= CASTE_QUEEN,
+              "%s: ant %d caste=%d", where, i, a[i].caste);
+        if (a[i].caste == CASTE_QUEEN) {
+            queens++;
+            CHECK(a[i].x8 == QUEEN_TX * 8 + 4 && a[i].y8 == QUEEN_TY * 8 + 4,
+                  "%s: queen moved to (%d,%d)", where, a[i].x8, a[i].y8);
+        }
+        if (a[i].caste != CASTE_WORKER)
+            CHECK(a[i].carrying == 0, "%s: non-worker %d carries food", where, i);
         CHECK(a[i].x8 >= 0 && a[i].x8 < GRID_W * 8 && a[i].y8 >= 0 && a[i].y8 < GRID_H * 8,
               "%s: ant %d position x8=%d y8=%d", where, i, a[i].x8, a[i].y8);
         CHECK(a[i].dir >= 0 && a[i].dir <= 7,
               "%s: ant %d dir=%d", where, i, a[i].dir);
-        CHECK(a[i].state >= ST_SEARCH && a[i].state <= ST_UNLOAD,
+        CHECK(a[i].state >= ST_SEARCH && a[i].state <= ST_GO_DIG,
               "%s: ant %d state=%d", where, i, a[i].state);
         CHECK(a[i].carrying == 0 || a[i].carrying == 1,
               "%s: ant %d carrying=%d", where, i, a[i].carrying);
-        CHECK(a[i].age >= 0 && a[i].age <= MAX_AGE,
-              "%s: ant %d age=%d", where, i, a[i].age);
+        CHECK(a[i].hunger >= 0 && a[i].hunger < HUNGER_MAX, "%s: ant %d hunger=%d", where, i, a[i].hunger);
+        CHECK(a[i].role == ROLE_FORAGER || a[i].role == ROLE_NURSE, "%s: ant %d role=%d", where, i, a[i].role);
+        if (a[i].role == ROLE_NURSE && a[i].carrying) transit++;
+        if (a[i].role == ROLE_FORAGER && a[i].carrying)
+            CHECK(a[i].quality >= 1 && a[i].quality <= 8, "%s: forager %d carries food with quality %d", where, i, a[i].quality);
+        CHECK(a[i].age >= 0 && a[i].age <= a[i].lifespan && a[i].lifespan >= MAX_AGE * 3 / 4 && a[i].lifespan < MAX_AGE * 5 / 4,
+              "%s: ant %d age=%d lifespan=%d", where, i, a[i].age, a[i].lifespan);
         CHECK(a[i].energy <= ENERGY_MAX,
               "%s: ant %d energy=%d", where, i, a[i].energy);
         if (a[i].x8 >= 0 && a[i].x8 < GRID_W * 8 &&
             a[i].y8 >= 0 && a[i].y8 < GRID_H * 8) {
             int tx = a[i].x8 >> 3, ty = a[i].y8 >> 3;
             int idx = ty * GRID_W + tx;
-            CHECK(terrain[idx] != 2 /* T_STONE */,
-                  "%s: ant %d stands on stone tile (%d,%d)", where, i, tx, ty);
+            if (a[i].caste != CASTE_QUEEN)
+                CHECK(terrain[idx] != 2 /* T_STONE */,
+                      "%s: ant %d stands on stone tile (%d,%d)", where, i, tx, ty);
         }
     }
+    CHECK(queens == 1, "%s: %d queens alive", where, queens);
+    {   int diggers = 0, q_wait = 0, q_busy = 0, used = 0;
+        for (int i = 0; i < ant_count; i++) if (a[i].alive && (a[i].state == ST_GO_DIG || a[i].state == ST_DIG)) diggers++;
+        for (int k = 0; k < DIG_QUEUE_MAX; k++) { q_wait += dig_queue[k * 3 + 2] == 1; q_busy += dig_queue[k * 3 + 2] == 2; }
+        for (int k = 0; k < MAX_JOBS; k++) used += job_used[k] != 0;
+        CHECK(diggers == jobs_busy && used == jobs_busy && q_busy == jobs_busy && q_wait == dig_pending,
+              "%s: dig bookkeeping: workers %d busy %d slots %d busy-entries %d waiting %d/%d", where, diggers, jobs_busy, used, q_busy, q_wait, dig_pending);
+    }
+    CHECK(transit == nurse_transit, "%s: nurse_transit=%d but %d nurses carry a unit", where, nurse_transit, transit);
 }
 
 static void check_fields(const char *where)
 {
     for (int i = 0; i < GRID_CELLS; i++) {
         CHECK(terrain[i] <= T_NEST, "%s: terrain[%d]=%d", where, i, terrain[i]);
-        CHECK(under_tiles[i] <= U_STORAGE, "%s: under_tiles[%d]=%d", where, i, under_tiles[i]);
+        CHECK(under_tiles[i] <= U_ROOM, "%s: under_tiles[%d]=%d", where, i, under_tiles[i]);
         CHECK(phero_food[i] <= PHERO_MAX, "%s: phero_food[%d]=%d", where, i, phero_food[i]);
         CHECK(phero_nest[i] <= PHERO_MAX, "%s: phero_nest[%d]=%d", where, i, phero_nest[i]);
     }
@@ -294,7 +382,7 @@ static void test_pheromones(void)
     phero_deposit_nest(820, 30000);
     phero_tick();
     int neighbor = 819;
-    CHECK(phero_food[neighbor] > 0, "food pheromone did not diffuse");
+    CHECK(phero_food[neighbor] == 0, "the food trail must stay narrow: it must not diffuse (neighbour %d)", phero_food[neighbor]);
     CHECK(phero_nest[neighbor] > 0, "nest pheromone did not diffuse");
     for (int i = 0; i < GRID_CELLS; i++) {
         CHECK(phero_food[i] <= PHERO_MAX && phero_nest[i] <= PHERO_MAX,
@@ -346,50 +434,497 @@ static void test_iso_camera(void)
     printf("ok iso_camera: 1600 roundtrips (max err %d), camera clamps\n", maxerr);
 }
 
+
+static void test_diffusion_symmetry(void)
+{
+    /* A point source must spread identically in all four directions.
+     * (The old in-place pass drifted towards the bottom-right.) */
+    phero_clear();
+    const int cx = 20, cy = 20, c = cy * GRID_W + cx;
+    phero_deposit_nest(c, 60000);          /* the nest odour diffuses (the food trail deliberately does not) */
+    for (int round = 1; round <= 5; round++) {
+        sim_ticks = round * 8;           /* diffusion happens on multiples of 8 */
+        phero_tick();
+    }
+    int spread = 0;
+    for (int dy = -6; dy <= 6; dy++) {
+        for (int dx = -6; dx <= 6; dx++) {
+            int v   = phero_nest[(cy + dy) * GRID_W + cx + dx];
+            int mx  = phero_nest[(cy + dy) * GRID_W + cx - dx];
+            int my  = phero_nest[(cy - dy) * GRID_W + cx + dx];
+            int tr  = phero_nest[(cy + dx) * GRID_W + cx + dy];
+            CHECK(v == mx && v == my && v == tr,
+                  "diffusion asymmetric at (%+d,%+d): %d / %d / %d / %d", dx, dy, v, mx, my, tr);
+            if (v > 0) spread++;
+        }
+    }
+    CHECK(spread > 20, "diffusion barely spread (%d cells)", spread);
+    check_guards("diffusion");
+    printf("ok diffusion_symmetry: 5 passes, %d cells reached, 4-fold symmetric\n", spread);
+}
+
+static void meal_credit_reset(void) { extern int meal_credit; meal_credit = 0; }
+static void fresh_colony(unsigned seed)
+{
+    fill_guards();
+    rng_seed(seed);
+    gen_world();
+    init_colony();
+}
+
+static void test_climate_and_flows(void)
+{
+    fresh_colony(4242);
+    /* temperature: season base + time of day. day 0 = spring, noon = slot 5 */
+    sim_ticks = 5 * 64; food_stored = 0; climate_update();
+    CHECK(air_temp >= 18 && air_temp <= 22 && forage_ok == 1 && metab_mask == 15,
+          "spring noon: T=%d forage=%d mask=%d", air_temp, forage_ok, metab_mask);
+    sim_ticks = 13 * 64; climate_update();                       /* spring night */
+    CHECK(air_temp < 10 && forage_ok == 0 && metab_mask == 63, "spring night: T=%d forage=%d", air_temp, forage_ok);
+    sim_ticks = (95u << 10) + 5 * 64; climate_update();          /* winter noon */
+    CHECK(air_temp <= 9 && forage_ok == 0, "winter noon: T=%d forage=%d (nobody leaves the nest)", air_temp, forage_ok);
+    sim_ticks = (40u << 10) + 5 * 64; climate_update();          /* summer noon */
+    CHECK(air_temp >= 30 && forage_ok == 1, "summer noon: T=%d", air_temp);
+    food_stored = STORE_CAP; climate_update();
+    CHECK(forage_ok == 0, "full store must stop foraging");
+    food_stored = 0;
+
+    /* flow fields: targets at 0, every reachable tile has a strictly lower neighbour */
+    CHECK(flow_nest[nest_ty * GRID_W + nest_tx] == 0, "flow_nest target");
+    CHECK(flow_nest[STORE_TY * GRID_W + STORE_TX] < 255 && flow_nest[BROOD_TY * GRID_W + BROOD_TX] < 255,
+          "store/brood unreachable from the nest");
+    CHECK(flow_store[STORE_TY * GRID_W + STORE_TX] == 0 && flow_brood[BROOD_TY * GRID_W + BROOD_TX] == 0, "flow targets");
+    int checked = 0;
+    unsigned char *fields[3] = { flow_nest, flow_store, flow_brood };
+    for (int f = 0; f < 3; f++)
+        for (int y = 0; y < GRID_H; y++)
+            for (int x = 0; x < GRID_W; x++) {
+                int v = fields[f][y * GRID_W + x];
+                if (v == 0 || v == 255) continue;
+                int ok = 0;
+                const int dx[4] = {1, 0, -1, 0}, dy[4] = {0, 1, 0, -1};
+                for (int k = 0; k < 4; k++) {
+                    int nx = x + dx[k], ny = y + dy[k];
+                    if (nx >= 0 && nx < GRID_W && ny >= 0 && ny < GRID_H && fields[f][ny * GRID_W + nx] == v - 1) ok = 1;
+                }
+                CHECK(ok, "flow field %d: tile (%d,%d)=%d has no way down", f, x, y, v);
+                CHECK(terrain[y * GRID_W + x] != 2, "flow reaches a stone tile");
+                checked++;
+            }
+    printf("ok climate+flows: seasons/day-night gate foraging, %d flow tiles consistent\n", checked);
+}
+
+
+static int carved_connected(void)
+{   /* every dug tile must be 4-connected to the storage chamber; returns the number NOT reached */
+    static unsigned char seen[GRID_CELLS];
+    static int stack[GRID_CELLS];
+    memset(seen, 0, sizeof seen);
+    int sp = 0, start = STORE_TY * GRID_W + STORE_TX, n = 0, total = 0;
+    stack[sp++] = start; seen[start] = 1;
+    while (sp) {
+        int i = stack[--sp]; n++;
+        int x = i % GRID_W, y = i / GRID_W;
+        const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
+        for (int k = 0; k < 4; k++) {
+            int nx = x + dx[k], ny = y + dy[k];
+            if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+            int j = ny * GRID_W + nx;
+            if (!seen[j] && under_tiles[j] != U_ROCK) { seen[j] = 1; stack[sp++] = j; }
+        }
+    }
+    for (int i = 0; i < GRID_CELLS; i++) total += under_tiles[i] != U_ROCK;
+    return total - n;
+}
+
+static void test_digging(void)
+{
+    fresh_colony(9090);
+    CHECK(storage_tiles == 12 && store_cap == 12 * STORE_PER_TILE && brood_cap == 63,
+          "initial capacities: %d tiles, store %d, brood %d", storage_tiles, store_cap, brood_cap);
+    CHECK(housing_cap == carved_tiles * HOUSING_PER_TILE && carved_tiles > 60, "housing %d for %d tiles", housing_cap, carved_tiles);
+    CHECK(carved_connected() == 0, "the generated nest is not connected");
+
+    /* 1. a nearly full store -> tiles next to the store are queued and dug in parallel */
+    sim_ticks = 5 * 64;
+    food_stored = 560;
+    int guard = 0;
+    while (dig_pending + jobs_busy == 0 && guard++ < 600) { food_stored = 560; sim_tick_all(); }
+    CHECK(dig_pending + jobs_busy > 0, "nothing queued although the store is nearly full");
+    int queued = 0;
+    for (int k = 0; k < DIG_QUEUE_MAX; k++) if (dig_queue[k * 3 + 2]) {
+        int idx = dig_queue[k * 3], type = dig_queue[k * 3 + 1];
+        CHECK(type == U_STORAGE && under_tiles[idx] == U_ROCK, "queued tile %d: type %d", idx, type);
+        CHECK(under_tiles[idx - 1] == U_STORAGE || under_tiles[idx + 1] == U_STORAGE ||
+              under_tiles[idx - GRID_W] == U_STORAGE || under_tiles[idx + GRID_W] == U_STORAGE, "queued tile %d not next to the store", idx);
+        queued++;
+    }
+    CHECK(queued >= 2 && queued <= 3, "%d tiles queued", queued);
+    int max_parallel = 0;
+    for (int t = 0; t < 4000 && dug_total < 3; t++) {
+        if (t % 50 == 0) food_stored = 560;
+        sim_tick_all();
+        if (jobs_busy > max_parallel) max_parallel = jobs_busy;
+    }
+    CHECK(dug_total >= 3, "only %d tiles dug", dug_total);
+    CHECK(max_parallel >= 2, "digging was never parallel (max %d)", max_parallel);
+    CHECK(storage_tiles == 12 + dug_total && store_cap == storage_tiles * STORE_PER_TILE, "capacity after digging: %d tiles, %d", storage_tiles, store_cap);
+    CHECK(ui_world_dirty == 1, "world not flagged for rebuild");
+    CHECK(carved_connected() == 0, "dug tiles are disconnected");
+    printf("ok digging (parallel): %d tiles dug, up to %d workers at once, store capacity %d -> %d\n", dug_total, max_parallel, 12 * STORE_PER_TILE, store_cap);
+
+    /* 2. the nest is full of ants -> a tunnel and a new chamber of living quarters */
+    fresh_colony(9091);
+    sim_ticks = 5 * 64;
+    housing_cap = ant_alive;                                         /* as if the colony had outgrown its nest */
+    guard = 0;
+    while (dig_pending + jobs_busy == 0 && guard++ < 600) { housing_cap = ant_alive; food_stored = 100; sim_tick_all(); }
+    int tunnels = 0, rooms = 0;
+    for (int k = 0; k < DIG_QUEUE_MAX; k++) if (dig_queue[k * 3 + 2]) {
+        int type = dig_queue[k * 3 + 1];
+        tunnels += type == U_TUNNEL; rooms += type == U_ROOM;
+    }
+    CHECK(rooms >= 7 && rooms <= 9 && tunnels >= 1, "new chamber: %d room tiles, %d tunnel tiles queued", rooms, tunnels);
+    int done_t = 0;
+    for (int t = 0; t < 60000 && (dig_pending + jobs_busy) > 0; t++) { food_stored = 100; sim_tick_all(); done_t = t; }
+    CHECK(dig_pending + jobs_busy == 0, "the chamber was not finished (%d waiting, %d busy)", dig_pending, jobs_busy);
+    CHECK(room_tiles >= 7, "room tiles = %d", room_tiles);
+    CHECK(carved_connected() == 0, "the new chamber is not connected to the nest (%d tiles cut off)", carved_connected());
+    CHECK(housing_cap == carved_tiles * HOUSING_PER_TILE && carved_tiles > 0, "housing after digging");
+    printf("ok new chamber: %d tunnel tiles + %d room tiles dug in %d ticks, all connected, housing %d\n", tunnels, room_tiles, done_t, housing_cap);
+
+    /* 3. a worker that dies on the job gives it back */
+    fresh_colony(9092);
+    sim_ticks = 5 * 64; food_stored = 560;
+    struct ant *a = (struct ant *)ants;
+    int victim = -1;
+    for (int k = 0; k < 4000 && victim < 0; k++) {
+        food_stored = 560; sim_tick_all();
+        for (int i = 1; i < ant_count; i++) if (a[i].alive && (a[i].state == ST_GO_DIG || a[i].state == ST_DIG)) { victim = i; break; }
+    }
+    CHECK(victim >= 0, "nobody took a job");
+    int pend0 = dig_pending, busy0 = jobs_busy;
+    a[victim].age = a[victim].lifespan;
+    sim_tick_all();
+    CHECK(!a[victim].alive, "victim survived");
+    CHECK(dig_pending + jobs_busy >= pend0 + busy0, "the dead worker's job was lost (%d+%d before, %d+%d after)", pend0, busy0, dig_pending, jobs_busy);
+    check_ant_invariants("digging");
+    check_guards("digging");
+}
+
+
+static void test_food_drop(void)
+{
+    fresh_colony(2024);
+    int stone = -1;
+    for (int i = 0; i < GRID_CELLS && stone < 0; i++) if (terrain[i] == 2) stone = i;
+    CHECK(stone >= 0 && food_drop(stone) == 0 && drop_total == 0, "dropping on a stone must do nothing");
+
+    for (int i = 0; i < GRID_CELLS; i++) food_qty[i] = 0;
+    const int cx = 33, cy = 20, idx = cy * GRID_W + cx;
+    for (int dy = -3; dy <= 3; dy++) for (int dx = -3; dx <= 3; dx++) terrain[(cy + dy) * GRID_W + cx + dx] = 0;
+    int units = food_drop(idx);
+    CHECK(units == DROP_CENTER + 8 * DROP_SIDE && drop_total == units && drop_active == 1,
+          "drop: %d units, total %d, active %d", units, drop_total, drop_active);
+    CHECK(food_qty[idx] == DROP_CENTER && food_qty[idx + 1] == DROP_SIDE && food_mark[idx] == 1 && food_mark[idx + GRID_W - 1] == 1,
+          "pile layout / marks");
+
+    /* its smell reaches 2 tiles: level 3 on it, 1 two tiles away, nothing at 3 */
+    sim_ticks = 8; food_tick();
+    /* (the pile covers idx-1 .. idx+1, so the edge tile is still level 3) */
+    CHECK(scent_player[idx] == 3 && scent_player[idx + 1] == 3 && scent_player[idx + 2] == 2 && scent_player[idx + 3] == 1 && scent_player[idx + 4] == 0,
+          "odour levels %d %d %d %d %d", scent_player[idx], scent_player[idx + 1], scent_player[idx + 2], scent_player[idx + 3], scent_player[idx + 4]);
+
+    /* the transport: discovery, then an organised carry-home */
+    sim_ticks = 0; climate_update();                    /* spring morning */
+    int noticed = -1, done = -1, half = -1, maxrec = 0, peak = 0, last_del = 0;
+    for (int t = 1; t <= 45000 && done < 0; t++) {
+        sim_tick_all();
+        if (noticed < 0 && drop_noticed) noticed = t;
+        if (half < 0 && drop_delivered >= units / 2) half = t;
+        if (recruit_level > maxrec) maxrec = recruit_level;
+        if (!drop_active) done = t;
+        if (t % 500 == 0) { if (drop_delivered - last_del > peak) peak = drop_delivered - last_del; last_del = drop_delivered; }
+    }
+    CHECK(noticed > 0, "nobody ever noticed the food");
+    CHECK(done > noticed, "the pile was never emptied (left %d, delivered %d)", drop_left, drop_delivered);
+    CHECK(maxrec > 0, "a rich delivery must alert the nest");
+    for (int t = 0; t < 600; t++) sim_tick_all();       /* the last carriers arrive */
+    CHECK(drop_delivered >= units - 6 && drop_delivered <= units,
+          "delivered %d of %d units of dropped food", drop_delivered, units);
+    check_ant_invariants("food drop");
+    check_guards("food drop");
+    printf("ok food_drop: noticed after %d ticks, half home at %d, emptied at %d, peak %d units / 500 ticks, delivered %d/%d, alert %d\n",
+           noticed, half, done, peak, drop_delivered, units, maxrec);
+}
+
+static void test_lifecycle(void)
+{
+    fresh_colony(777);
+    CHECK(brood_cells == 9, "brood_cells=%d", brood_cells);
+    colony_census();
+    CHECK(census_q == 1, "queens=%d", census_q);
+    int exp_s = 0;
+    for (int i = 1; i < INIT_ANTS; i++) if (i % SOLDIER_EVERY == SOLDIER_EVERY - 1) exp_s++;
+    CHECK(census_s == exp_s, "soldiers=%d expected %d", census_s, exp_s);
+    CHECK(census_w + census_s + census_q == INIT_ANTS && ant_alive == INIT_ANTS,
+          "census %d+%d+%d vs alive %d", census_w, census_s, census_q, ant_alive);
+    struct ant *a = (struct ant *)ants;
+    int nurses = 0, foragers = 0;
+    for (int i = 1; i < INIT_ANTS; i++) if (a[i].caste == CASTE_WORKER) {
+        CHECK((a[i].age < NURSE_AGE) == (a[i].role == ROLE_NURSE), "ant %d: age %d role %d", i, a[i].age, a[i].role);
+        if (a[i].role == ROLE_NURSE) nurses++; else foragers++;
+    }
+    CHECK(nurses > 10 && foragers > 30, "age-based task split: %d nurses / %d foragers", nurses, foragers);
+
+    /* 1. death by old age frees the slot */
+    CHECK(a[1].caste == CASTE_WORKER && a[1].state == ST_IDLE, "slot 1 not an idle worker");
+    a[1].age = a[1].lifespan;
+    int deaths0 = ant_deaths;
+    sim_tick_all();
+    CHECK(a[1].alive == 0 && ant_alive == INIT_ANTS - 1 && ant_deaths == deaths0 + 1, "old-age death bookkeeping");
+    {   int h = (corpse_head + 127) & 127;                       /* the body is remembered where it fell */
+        CHECK(corpse[h * 4] == a[1].x8 && corpse[h * 4 + 1] == a[1].y8 && corpse[h * 4 + 3] == sim_ticks + 1,
+              "corpse record: (%d,%d) tick %d vs ant (%d,%d) tick %d", corpse[h * 4], corpse[h * 4 + 1], corpse[h * 4 + 3] - 1, a[1].x8, a[1].y8, sim_ticks);
+    }
+
+    /* 2. a pupa emerges into the freed slot */
+    brood_cells = 0;                    /* keep the queen from laying during the test */
+    brood[0] = 3; brood[1] = 1; brood[2] = 0; brood[3] = 0; brood_total = 1;
+    int born0 = ants_born;
+    sim_tick_all();
+    CHECK(ants_born == born0 + 1 && brood_total == 0 && brood[0] == 0, "pupa did not emerge");
+    CHECK(a[1].alive == 1 && a[1].age <= 2 && a[1].role == ROLE_NURSE && ant_alive == INIT_ANTS,
+          "newborn: alive=%d age=%d role=%d pop=%d", a[1].alive, a[1].age, a[1].role, ant_alive);
+    CHECK(ant_count == INIT_ANTS, "array grew although a slot was free");
+
+    /* 3. a hungry larva is fed by a nurse, carried unit by unit from the store */
+    sim_ticks = 5 * 64; food_stored = 50; climate_update();
+    for (int i = 1; i < ant_count; i++) a[i].hunger = 0;
+    int spent0 = food_spent, stock0 = food_stored;
+    brood[0] = 2; brood[1] = 0; brood[2] = 0; brood[3] = 0; brood_total = 1;     /* larva, fed 0 */
+    int fed_at = -1;
+    for (int t = 0; t < 4000 && fed_at < 0; t++) {
+        sim_tick_all();
+        if (brood[0] == 3 || brood[0] == 0) fed_at = t;
+    }
+    CHECK(fed_at >= 0, "the larva was never fed (stage %d fed %d need %d transit %d)", brood[0], brood[2], need_units, nurse_transit);
+    CHECK(food_spent - spent0 == LARVA_NEED, "food spent on the larva: %d (expected %d)", food_spent - spent0, LARVA_NEED);
+    CHECK(nurse_transit >= 0 && nurse_transit <= 1, "nurse_transit=%d", nurse_transit);
+    printf("   nurse fed the larva after %d ticks (stock %d -> %d)\n", fed_at, stock0, food_stored);
+
+    /* 4. an unfed larva starves */
+    for (int i = 0; i < BROOD_MAX * 4; i++) brood[i] = 0;
+    brood_total = 0; food_stored = 0; meal_credit_reset();
+    brood[0] = 2; brood[1] = 0; brood[2] = 0; brood[3] = 0; brood_total = 1;
+    for (int t = 0; t < LARVA_STARVE + 50; t++) sim_tick_all();
+    CHECK(brood_total == 0 && brood[0] == 0, "an unfed larva survived (stage %d)", brood[0]);
+
+    /* 5. a hungry ant goes to the nest and eats; one with no food dies of hunger */
+    food_stored = 40; sim_ticks = 5 * 64; climate_update();
+    CHECK(a[2].caste == CASTE_WORKER, "slot 2 not a worker");
+    a[2].hunger = HUNGER_EAT + 10; a[2].state = ST_IDLE;
+    int eaten0 = food_eaten;
+    for (int t = 0; t < 1500 && a[2].hunger > 100; t++) sim_tick_all();
+    CHECK(a[2].alive && a[2].hunger <= 100, "hungry ant never ate (hunger %d, state %d)", a[2].hunger, a[2].state);
+    (void)eaten0;
+    food_stored = 0; meal_credit_reset();
+    sim_ticks = (95u << 10) + 5 * 64; climate_update();     /* winter: nobody forages, so nothing can feed it */
+    a[3].hunger = HUNGER_MAX - 3; a[3].state = ST_IDLE;
+    int starved0 = ant_starved;
+    for (int t = 0; t < 4000 && a[3].alive; t++) { food_stored = 0; meal_credit_reset(); sim_tick_all(); }   /* cold nights slow hunger: be patient */
+    CHECK(!a[3].alive && ant_starved == starved0 + 1, "starvation death (alive=%d starved=%d)", a[3].alive, ant_starved - starved0);
+
+    brood_cells = 9;
+    check_ant_invariants("lifecycle");
+    check_guards("lifecycle");
+    printf("ok lifecycle: castes+roles, old-age death, pupa emergence, nurse feeding, larval starvation, eating, starvation\n");
+}
+
+static void test_recruitment(void)
+{
+    /* the trail laid on the way home: richer source -> stronger, farther -> weaker */
+    int rich = food_deposit_amount(8, 0), poor = food_deposit_amount(1, 0);
+    int near = food_deposit_amount(4, 0), far = food_deposit_amount(4, 128), half = food_deposit_amount(4, 64);
+    CHECK(rich > poor * 4, "richness must scale the mark: %d vs %d", rich, poor);
+    CHECK(near > far * 2, "mark must fade with distance: %d vs %d", near, far);
+    CHECK(abs(half * 2 - near) <= 2, "half-life of the mark at 64 steps: %d vs %d", half, near);
+    CHECK(food_deposit_amount(1, 100000) >= 1, "a mark is never zero");
+
+    /* evaporation: cold keeps the trail, heat erases it (the same deposit, 120 ticks) */
+    int sums[3];
+    const int temps[3] = { 0, 20, 35 };
+    for (int k = 0; k < 3; k++) {
+        phero_clear();
+        air_temp = temps[k];
+        phero_deposit_food(20 * GRID_W + 20, 60000);
+        for (int t = 1; t <= 120; t++) { sim_ticks = t; phero_tick(); }
+        long sum = 0;
+        for (int i = 0; i < GRID_CELLS; i++) sum += phero_food[i];
+        sums[k] = (int)sum;
+    }
+    CHECK(sums[0] > sums[1] && sums[1] > sums[2], "evaporation must grow with temperature: %d / %d / %d", sums[0], sums[1], sums[2]);
+    check_guards("recruitment");
+    printf("ok recruitment: deposit rich/poor=%d/%d, near/far=%d/%d, trail left after 120 ticks cold/mild/hot=%d/%d/%d\n",
+           rich, poor, near, far, sums[0], sums[1], sums[2]);
+}
+
+static void test_foraging_speed(void)
+{
+    /* the colony must still find and deliver food quickly (guards against regressions of trails) */
+    long total = 0;
+    for (unsigned sd = 1; sd <= 6; sd++) {
+        fresh_colony(sd * 2654435761u);
+        int t = 0;
+        while (deliveries < 300 && t < 60000) { sim_tick_all(); t++; }
+        CHECK(deliveries >= 300, "seed %u: only %d deliveries after %d ticks", sd, deliveries, t);
+        total += t;
+    }
+    CHECK(total / 6 < 20000, "mean time to 300 deliveries too slow: %ld ticks", total / 6);
+    printf("ok foraging_speed: 300 deliveries in %ld ticks on average (6 seeds)\n", total / 6);
+}
+
+static void test_movement_rules(void)
+{
+    /* corner cutting + diagonal speed + soldier patrol, over 80k ticks */
+    fill_guards();
+    rng_seed(31337);
+    gen_world();
+    init_colony();
+    struct ant *a = (struct ant *)ants;
+    static int px[MAX_ANTS], py[MAX_ANTS], pa[MAX_ANTS], pal[MAX_ANTS];
+    double len_s = 0, len_d = 0; long n_s = 0, n_d = 0;
+    int cuts = 0, diag_tile_changes = 0, maxpatrol = 0, lost = 0, worst_gap = 0;
+    long sold_ticks = 0, sold_far = 0, pi_n = 0;
+    double pi_sx = 0, pi_sy = 0, pi_s2 = 0;
+    static int last_centre[MAX_ANTS];
+    for (int t = 0; t < 80000; t++) {
+        for (int i = 0; i < ant_count; i++) {
+            px[i] = a[i].x8; py[i] = a[i].y8; pa[i] = a[i].age; pal[i] = a[i].alive;
+        }
+        sim_tick_all();
+        for (int i = 0; i < ant_count; i++) {
+            /* grid alignment: every ant must pass through a tile centre regularly,
+             * otherwise it never decides anything (the original spawn jitter bug) */
+            if (a[i].alive && !pal[i]) last_centre[i] = t;
+            if (a[i].alive && a[i].caste != CASTE_QUEEN) {
+                if ((a[i].x8 & 7) == 4 && (a[i].y8 & 7) == 4) last_centre[i] = t;
+                int gap = t - last_centre[i];
+                if (gap > worst_gap) worst_gap = gap;
+                if (gap > 40) lost++;
+            }
+            if (!pal[i] || !a[i].alive || a[i].age != pa[i] + 1) continue;
+            if (a[i].caste == CASTE_QUEEN) continue;
+            int dx = a[i].x8 - px[i], dy = a[i].y8 - py[i];
+            if (abs(dx) > 1 || abs(dy) > 1) continue;      /* respawn, not a step */
+            int moved = (dx != 0 || dy != 0);
+            /* speed accounting (ticks where the ant stood still count too) */
+            if (a[i].caste == CASTE_WORKER && (a[i].state == ST_SEARCH || a[i].state == 2)) {
+                double ex = a[i].hvx - (a[i].x8 - (nest_tx * 8 + 4)), ey = a[i].hvy - (a[i].y8 - (nest_ty * 8 + 4));
+                pi_sx += ex; pi_sy += ey; pi_s2 += ex * ex + ey * ey; pi_n++;
+            }
+            if (a[i].state == ST_SEARCH || a[i].state == ST_RETURN) {
+                double l = moved ? (dx && dy ? 1.41421356 : 1.0) : 0.0;
+                if (a[i].dir & 1) { len_d += l; n_d++; } else { len_s += l; n_s++; }
+            }
+            int tx0 = px[i] >> 3, ty0 = py[i] >> 3, tx1 = a[i].x8 >> 3, ty1 = a[i].y8 >> 3;
+            if (tx0 != tx1 && ty0 != ty1) {
+                diag_tile_changes++;
+                if (terrain[ty0 * GRID_W + tx1] == 2 || terrain[ty1 * GRID_W + tx0] == 2) cuts++;
+            }
+            if (a[i].caste == CASTE_SOLDIER) {
+                int d = abs((a[i].x8 >> 3) - nest_tx) + abs((a[i].y8 >> 3) - nest_ty);
+                if (d > maxpatrol) maxpatrol = d;
+                sold_ticks++;
+                if (d > patrol_r + 4) sold_far++;
+            }
+        }
+    }
+    {
+        double rms = sqrt(pi_s2 / (double)pi_n), mx = pi_sx / pi_n, my = pi_sy / pi_n;
+        CHECK(pi_n > 1000, "too few forager samples");
+        CHECK(rms > 3.0 && rms < 120.0, "path-integration error rms %.1f (1/8 tile): must be real but bounded", rms);
+        CHECK(fabs(mx) < 6.0 && fabs(my) < 6.0, "path-integration error is biased: (%.2f, %.2f)", mx, my);
+        printf("   path integration error: rms %.1f/8 tile (%.1f tiles), mean (%.2f,%.2f)\n", rms, rms / 8, mx, my);
+    }
+    CHECK(lost == 0, "%d ant-ticks spent off the grid (worst gap %d ticks without reaching a tile centre)", lost, worst_gap);
+    CHECK(cuts == 0, "%d steps cut across the corner of two stones (of %d diagonal tile changes)",
+          cuts, diag_tile_changes);
+    double v_s = len_s / n_s, v_d = len_d / n_d;
+    CHECK(v_d / v_s > 0.85 && v_d / v_s < 1.15,
+          "diagonal/straight speed ratio %.3f (straight %.3f, diagonal %.3f)", v_d / v_s, v_s, v_d);
+    CHECK(sold_ticks > 0 && sold_far * 100 < sold_ticks * 8,
+          "soldiers spend %ld/%ld ticks more than %d tiles from the nest", sold_far, sold_ticks, patrol_r + 4);
+    check_ant_invariants("movement");
+    check_guards("movement");
+    printf("ok movement: always on grid (worst gap %d ticks), 0 corner cuts in %d diagonal tile changes, speed diag/straight=%.2f, soldiers beyond R+4: %.1f%% of the time (max %d)\n",
+           worst_gap, diag_tile_changes, v_d / v_s, 100.0 * sold_far / sold_ticks, maxpatrol);
+}
+
 static void test_simulation_1m(void)
 {
     fill_guards();
     rng_seed(0x00C0FFEEu);
     gen_world();
     init_colony();
-    CHECK(ant_count == INIT_ANTS, "ant_count=%d", ant_count);
+    CHECK(ant_count == INIT_ANTS && ant_alive == INIT_ANTS, "ant_count=%d alive=%d", ant_count, ant_alive);
     check_guards("sim init");
     check_ant_invariants("sim init");
     check_fields("sim init");
 
-    long prev_total = food_stored + food_spent + count_food_total() + carried_total();
+    long prev_total = food_stored + food_spent + food_eaten + count_food_total() + carried_total();
     const int TICKS = 1000000;
+    int peak_alive = 0;
     for (int t = 1; t <= TICKS; t++) {
         sim_tick_all();
+        if (ant_alive > peak_alive) peak_alive = ant_alive;
         if ((t % 1000) == 0) {
             check_guards("sim tick");
             check_ant_invariants("sim tick");
             if ((t % 10000) == 0) check_fields("sim tick");
-            long total = food_stored + food_spent + count_food_total() + carried_total();
+            long total = food_stored + food_spent + food_eaten + count_food_total() + carried_total();
             CHECK(total >= prev_total,
                   "food conservation decreased at tick %d: %ld -> %ld", t, prev_total, total);
             prev_total = total;
-            CHECK(deliveries == food_stored + food_spent,
-                  "deliveries (%d) != stored (%d) + spent (%d) at tick %d",
-                  deliveries, food_stored, food_spent, t);
-            CHECK(food_spent == ants_born * REPRO_COST,
-                  "spent (%d) != births (%d) * cost at tick %d",
-                  food_spent, ants_born, t);
+            CHECK(deliveries == food_stored + food_spent + food_eaten + nurse_transit,
+                  "deliveries (%d) != stored (%d) + spent (%d) + eaten (%d) + in transit (%d) at tick %d",
+                  deliveries, food_stored, food_spent, food_eaten, nurse_transit, t);
+            CHECK(food_spent >= (ants_born - free_larvae) * LARVA_NEED,
+                  "spent (%d) < food needed by the %d births (free %d) at tick %d",
+                  food_spent, ants_born, free_larvae, t);
+            CHECK(ant_alive >= 1, "colony extinct at tick %d", t);
         }
     }
     CHECK(deliveries > 100, "too few deliveries after 1M ticks: %d", deliveries);
     CHECK(ants_born > 0, "no new ants after 1M ticks");
-    CHECK(food_spent == ants_born * REPRO_COST,
-          "food_spent=%d ants_born=%d", food_spent, ants_born);
-    CHECK(ant_count > INIT_ANTS && ant_count <= MAX_ANTS,
-          "colony growth out of range: ant_count=%d", ant_count);
+    CHECK(ant_count <= MAX_ANTS, "ant_count=%d", ant_count);
+    CHECK(ant_alive >= 40, "colony nearly extinct: %d alive", ant_alive);
+    {   /* crowding: a big colony must spread out, not pile up on a few tiles */
+        static int occ_t[GRID_CELLS];
+        struct ant *aa = (struct ant *)ants;
+        int n = 0, in10 = 0, mx = 0;
+        for (int i = 0; i < ant_count; i++) if (aa[i].alive && aa[i].caste != CASTE_QUEEN) {
+            occ_t[(aa[i].y8 >> 3) * GRID_W + (aa[i].x8 >> 3)]++; n++;
+        }
+        for (int k = 0; k < GRID_CELLS; k++) { if (occ_t[k] >= 10) in10 += occ_t[k]; if (occ_t[k] > mx) mx = occ_t[k]; }
+        CHECK(n > 0 && in10 * 100 < n * 15, "%d of %d ants stand on tiles holding 10 or more (max %d on one tile)", in10, n, mx);
+        printf("   crowding: %.1f%% of %d ants on tiles holding >= 10 (max %d)\n", 100.0 * in10 / n, n, mx);
+    }
+    CHECK(carved_tiles > 100 && dug_total > 10, "the nest never grew: %d dug tiles", dug_total);
+    CHECK(carved_connected() == 0, "dug tiles disconnected after 1M ticks");
+    CHECK(peak_alive > 250, "population never exceeded the old cap of 250 (peak %d)", peak_alive);
+    CHECK(peak_alive < MAX_ANTS, "population hit the technical bound (%d)", peak_alive);
+    CHECK(ant_deaths > 0, "nobody ever died");
     CHECK(sim_ticks >= TICKS, "sim_ticks did not advance: %d", sim_ticks);
     int st[4] = {0};
     struct ant *a = (struct ant *)ants;
     for (int i = 0; i < ant_count; i++) st[a[i].state]++;
-    printf("ok sim_1m: stored=%d deliveries=%d deaths=%d births=%d spent=%d food=%d states=%d/%d/%d/%d\n",
-           food_stored, deliveries, ant_deaths, ants_born, food_spent,
-           count_food_total(), st[0], st[1], st[2], st[3]);
+    colony_census();
+    printf("   nest: %d storage tiles (capacity %d), %d room tiles, %d tiles dug, housing %d\n", storage_tiles, store_cap, room_tiles, dug_total, housing_cap);
+    printf("ok sim_1m (%d days): peak=%d alive=%d (w%d s%d q%d) brood=%d free_eggs=%d stored=%d eaten=%d fed_larvae=%d deliveries=%d deaths=%d (starved %d) births=%d health=%d%%\n",
+           sim_ticks >> 10, peak_alive, ant_alive, census_w, census_s, census_q, brood_total, free_larvae, food_stored, food_eaten, food_spent,
+           deliveries, ant_deaths, ant_starved, ants_born, census_health);
+    (void)st;
 }
 
 int main(void)
@@ -400,6 +935,14 @@ int main(void)
     test_env_tick();
     test_pheromones();
     test_iso_camera();
+    test_diffusion_symmetry();
+    test_climate_and_flows();
+    test_digging();
+    test_food_drop();
+    test_lifecycle();
+    test_recruitment();
+    test_foraging_speed();
+    test_movement_rules();
     test_simulation_1m();
     if (failures) {
         printf("FAILED: %d failure(s)\n", failures);

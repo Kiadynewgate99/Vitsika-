@@ -1,0 +1,22 @@
+name: Build & tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y nasm gcc make libsdl2-dev pkg-config python3
+      - name: Build
+        run: make -j"$(nproc)"
+      - name: Test (1M ticks + rig + UI)
+        run: make test
+      - name: Headless smoke (100k ticks)
+        run: ./vitsika --headless 100000
