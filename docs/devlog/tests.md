@@ -87,3 +87,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-22 20:51 — test spawn_food_cluster: 50..119 + saturation 255
 - 2026-12-22 21:10 — test env_tick: régénération après épuisement
 - 2026-12-22 21:30 — test phéromones: bornes, évaporation, diffusion
+- 2026-12-24 07:00 — test diffusion symétrique 4 axes (échoue sur l'ancien code)
