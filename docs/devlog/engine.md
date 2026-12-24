@@ -81,3 +81,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-18 20:51 — reproduction: coût REPRO_COST suivi par food_spent
 - 2026-12-18 21:30 — sélection de direction: monotone avec la piste
 - 2026-12-24 07:00 — saturation phéromone PHERO_MAX: clamp testé
+- 2026-12-24 07:26 — biais retour nid (gradient Manhattan): re-mesure
