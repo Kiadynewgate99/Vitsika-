@@ -41,3 +41,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-23 20:51 — benchmarks: machine et versions documentées
 - 2026-12-23 21:10 — README: sommaire avec ancres vérifiées
 - 2026-12-23 21:30 — doc: releases v1.1-v2.0 décrites
+- 2026-12-24 07:00 — CHANGELOG: dates et références de mesures
