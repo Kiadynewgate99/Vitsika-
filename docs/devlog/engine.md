@@ -85,3 +85,4 @@ Notes de chantier accumulées pendant le développement de la branche.
 - 2026-12-24 07:53 — test jamais > 11 ticks sans centre de case: vert
 - 2026-12-24 08:20 — pic de population visé ~1400: plafond technique 8192
 - 2026-12-24 08:46 — réglage: évaporation des pistes mesurée sur 8 graines
+- 2026-12-24 09:13 — mesure A/B recrutement piste: carte normale, 30k ticks
