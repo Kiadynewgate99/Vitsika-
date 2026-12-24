@@ -1,5 +1,35 @@
 # Changelog — revue technique + nouvelle interface
 
+## LOT 0 — suppression des comportements validés à tort (24/12/2026)
+
+Règle adoptée : *every mechanic must have a measurable consequence on the colony* —
+un correctif = une branche, un commit focalisé, un test déterministe, une mesure avant/après.
+
+- **Logement = `U_ROOM` uniquement** (`fix/housing-capacity`) : `chambers_recount` comptait toutes les
+  cases creusées comme logement. Désormais tunnels/stockage/couvain/reine = 0, salles = 10/case.
+  Pic 1 M : 1 469 → 730 (= logement réellement creusé).
+- **Bug `nurse_transit` des nourrices recrutées** (`fix/nurse-transit`, découvert via le test 1 M) :
+  une nourrice au fourrage mourant décrémentait le pipeline stock→couvain à tort.
+- **Navigation surface/souterrain réelle** (`fix/underground-navigation`) : `ANT.layer`, légalité de
+  mouvement et champs BFS par couche, transitions à l'entrée du nid, rendu filtré par couche.
+  Le `flow_nest_surf` ramène les fourragères à la case d'entrée exacte.
+- **Flows reconstruits après excavation** (`fix(flows)`) : sans cela, les fourmis entrées dans une
+  nouvelle chambre y restaient piégées (colonie à 30 vivants après 1 M de ticks).
+- **Diffusion des deux champs de phéromones** (`fix(phero-diffusion)`) : le champ nourriture diffuse
+  par double tampon symétrique, cadence 1/32 ticks (mesuré : 4 454 livraisons/100k ticks, mieux
+  qu'avec (3 861) ou sans (4 184) diffusion).
+- **Statistiques de dépôt par dépôt** (`fix(drop-stats)`) : `drop_total`/`drop_delivered` remis à zéro
+  à chaque nouveau tas (avant : cumulatifs).
+- **Événements décès/famine** (`fix(corpse-events)`) : `EVT_DEATH` poussé à chaque mort (rendu dédié
+  au journal), `EVT_FOOD_LOW` une fois sous 1/8 de capacité, réarmé au-dessus de 1/2.
+- **Nettoyage** (`fix(cleanup-constants)`) : constantes mortes supprimées (`LARVA_TICKS`, `UPKEEP_DIV`,
+  `FOOD_CAP`, `HOME_BIAS`, `REPRO_COST`), doublon `BTN_FEED`, commentaire `EXPLORER_ODDS` corrigé (1/16).
+- **Fourmis chargées plus lentes** (`fix(loaded-speed)`) : 0,87× la vitesse à vide, mesuré par le test
+  de mouvement ; livraisons 100k : 4 454 → 4 059 (−9 %).
+
+État après LOT 0 (1 M de ticks) : pic 730, 714 vivantes, 19 322 livraisons, 5 967 naissances,
+13 morts de faim, santé 90 % — voir `docs/BENCHMARKS.md`.
+
 ## Moteur (engine/)
 - **Bug majeur : les fourmis ne décidaient plus rien.** Elles naissaient avec un décalage hors grille et ne
   passaient jamais par un centre de case, seul endroit où elles décident. Seules les fourmis « recyclées »
