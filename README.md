@@ -3,9 +3,10 @@
 **Simulation de colonie de fourmis en assembleur x86-64 (NASM) + SDL2, vue isométrique.**
 
 Les fourmis cherchent la nourriture, la ramènent au nid en suivant les phéromones, creusent de nouvelles
-chambres, nourrissent le couvain et font grandir la colonie — jusqu'à ~1 400 individus sur 976 jours
-simulés. Tout le moteur (biologie, phéromones, creusement, rendu logiciel, HUD) est écrit en assembleur,
-sans moteur de jeu ni couche d'abstraction.
+chambres, nourrissent le couvain et font grandir la colonie — pic mesuré **730 individus** sur 976 jours
+simulés, plafonnés par les salles d'habitation réellement creusées (10 fourmis/case `U_ROOM`).
+Tout le moteur (biologie, phéromones, navigation surface/souterrain, rendu logiciel, HUD) est écrit en
+assembleur, sans moteur de jeu ni couche d'abstraction.
 
 ![Surface](docs/screenshot-surface.png)
 
@@ -46,20 +47,25 @@ Décor procédural : ![Décor](docs/decor_preview.png)
 - Climat : saison + heure du jour → température ; la ponte s'arrête sous 12 °C, la colonie survit à l'hiver.
 - Orientation par intégration de trajet avec erreur d'odomètre (on ne connaît plus la position du nid),
   reconnaissance du nid à 3 cases, champs de flux (BFS) pour circuler dans le nid.
-- Phéromones nourriture/nid en virgule fixe, double tampon (diffusion symétrique 4 axes vérifiée par test),
-  recrutement mesuré : dépôt proportionnel à la qualité et décroissant avec la distance (+28 % de
-  livraisons sur la carte normale, +39 % avec une source unique éloignée, A/B 8–12 graines).
+- **Navigation à deux couches** : chaque fourmi a une couche (surface ou souterraine) ; déplacements,
+  collisions et champs BFS respectent la couche — on ne circule dans le nid que dans les galeries creusées.
+- Phéromones nourriture/nid en virgule fixe, **les deux champs diffusent** par double tampon symétrique
+  4 axes (vérifié par test ; le champ nourriture diffuse lentement, tous les 32 ticks, pour rester une
+  piste), recrutement mesuré : dépôt proportionnel à la qualité et décroissant avec la distance
+  (+28 % de livraisons sur la carte normale, +39 % avec une source unique éloignée, A/B 8–12 graines).
+- Une fourmi chargée marche à **0,87×** la vitesse d'une fourmi à vide (mesuré par le test de mouvement).
 
 **Colonie vivante**
-- Population réelle : pic **1 469**, stabilisation ~**1 372** individus après 976 jours
-  (limite = fécondité de la reine × durée de vie). `MAX_ANTS` (8 192) n'est qu'une borne technique.
+- Population réelle : pic **730**, stabilisation ~**714** individus après 976 jours. La limite est le
+  logement — seules les salles d'habitation `U_ROOM` creusées hébergent (10/case ; tunnels et stockage = 0) —
+  puis la fécondité de la reine. `MAX_ANTS` (8 192) n'est qu'une borne technique.
 - **Creusement** : si le stock (50/case) ou le couvain (7/case) déborde, un ouvrier oïsif creuse une
   nouvelle case (file de chantiers, 4 ouvriers en parallèle, chantier repris si le creuseur meurt) ;
   nouvelles chambres reliées par galeries, pièces d'habitation (10 fourmis/case).
 - Anti-congestion : compteur d'occupation par case, choix pondéré `K/(K+occ)` —
-  fourmis sur des cases à ≥ 10 individus : **59 % → 1,6 %**.
+  fourmis sur des cases à ≥ 10 individus : **0,0 %** (max 8/case à 713 fourmis, test 1 M).
 - **Nourrir** : déposez une pile de 200 unités d'un clic, suivez son retour au nid en direct
-  (repérée → moitié rentrée → vidée, ex. 200/200 livrées en 6 528 ticks).
+  (repérée → moitié rentrée → vidée, ex. 200/200 livrées, vidée en 7 784 ticks au test).
 
 **Rendu & interface**
 - Vue isométrique en bloc de terre : relief par champ de hauteurs, parois stratifiées, terrain texturé
@@ -153,10 +159,12 @@ phéromones `uint16` virgule fixe (échelle 64), évaporation/diffusion réglée
 - génération du monde, `spawn_food_cluster` (50..119, saturation 255), régénération `env_tick` ;
 - phéromones : bornes, évaporation, diffusion **symétrique 4 axes** ;
 - conversions isométriques sur les 1 600 cases (erreur max 0), bornes caméra ;
-- climat/saisons, champs de flux BFS (4 455 tuiles cohérentes), creusement parallèle
-  (3 tuiles, 3 ouvriers), nouvelle chambre connectée, dépôt de nourriture (200/200) ;
+- climat/saisons, champs de flux BFS souterrains et de surface, navigation par couche
+  (reine et ouvrières sous terre, soldats et fourragères en surface), creusement parallèle
+  (3 tuiles, 3 ouvriers), nouvelle chambre connectée et atteignable dans les flows,
+  dépôt de nourriture (200/200, statistiques par dépôt), événements décès/famine au journal ;
 - cycle de vie complet (castes, famine larvaire, nourrices) et recrutement A/B ;
-- **1 000 000 de ticks (976 jours)** : pic 1 469 · livraisons 36 853 · naissances 11 503 ·
+- **1 000 000 de ticks (976 jours)** : pic 730 (= 73 salles × 10) · livraisons 19 322 · naissances 5 967 ·
   conservation exacte de la nourriture ; rig 46×2 et UI (436/436 centres de tuiles).
 
 Détail complet : [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) · Historique des réglages : [`CHANGELOG.md`](CHANGELOG.md) · Plan : [`PLAN.md`](PLAN.md)
@@ -167,15 +175,15 @@ Mesurés le 24/12/2026 sur Intel Core i5-3210M @ 2,50 GHz (4 cœurs), NASM 3.01,
 
 | Charge | Résultat |
 |---|---|
-| Compilation complète (`make clean && make -j4`) | **≈ 0,23 s** |
-| Headless 100 000 ticks (~343 fourmis) | **4,9 s** — 48 µs/tick · ~20 600 ticks/s |
-| Headless 1 000 000 ticks (976 jours, ~1 370 fourmis) | **75,2 s** — 75 µs/tick · ~13 300 ticks/s |
-| `make test` (1 M ticks + suite complète) | **≈ 83 s** |
-| Capture headless 20 000 ticks + 1 frame | **≈ 0,4 s** |
-| Binaire | **995 Ko** |
+| Compilation complète (`make clean && make -j4`) | **≈ 0,22 s** |
+| Headless 100 000 ticks | **3,5 s** — 35 µs/tick · ~28 000 ticks/s |
+| Headless 1 000 000 ticks (976 jours, pic 730 fourmis) | **43,7 s** — 44 µs/tick · ~23 000 ticks/s |
+| `make test` (1 M ticks + suite complète) | **≈ 50 s** |
+| Capture headless 20 000 ticks + 1 frame | **≈ 0,34 s** |
+| Binaire | **997 Ko** |
 
-La colonie tient 60 FPS en rendu : le tick coûte ~75 µs même à 1 400 fourmis
-(≈ 4,5 ms/s de simulation à 60 ticks/s affichés). Protocole et résultats détaillés :
+La colonie tient 60 FPS en rendu : le tick coûte ~44 µs en moyenne même au pic de population
+(≈ 2,6 ms/s de simulation à 60 ticks/s affichés). Protocole et résultats détaillés :
 [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ## Releases & tags
