@@ -16,6 +16,9 @@ extern init_colony
 extern sim_tick_all
 ; camera entry points
 extern cam_center_nest
+extern pick_tile
+extern food_drop
+extern hud_blocks
 extern cam_pan
 ; renderer entry points
 extern render_init
@@ -46,6 +49,17 @@ global ant_deaths
 global food_spent
 global ants_born
 global sim_ticks
+global ant_alive
+global food_eaten
+global free_larvae
+global larvae
+global brood_cells
+global rate_deliv
+global day_mark
+global evt_log
+global evt_head
+global evt_total
+global phero_tmp
 global cam_x
 global cam_y
 
@@ -54,6 +68,12 @@ global ui_paused
 global ui_speed
 global ui_show_phero
 global ui_show_under
+global ui_show_stats
+global ui_feed_mode
+global ui_show_panel
+global ui_mouse_x
+global ui_mouse_y
+global NUM_BUTTONS_V
 global ui_fps
 global ui_world_dirty
 global tick_accum
@@ -103,6 +123,8 @@ alignb 16
 guard_pn_lo:      resd 8
 phero_nest:       resw GRID_CELLS
 guard_pn_hi:      resd 8
+alignb 16
+phero_tmp:        resw GRID_CELLS      ; diffusion back buffer
 alignb 4
 rng_state:     resd 1
 nest_tx:       resd 1
@@ -113,25 +135,53 @@ ant_deaths:    resd 1
 food_spent:    resd 1
 ants_born:     resd 1
 sim_ticks:     resd 1
+ant_alive:     resd 1      ; living ants (all castes)
+free_larvae:   resd 1      ; larvae laid by the queen for free (colony rescue)
+food_eaten:    resd 1      ; stored food eaten by the colony (daily upkeep)
+larvae:        resd 1      ; larvae waiting to mature in the brood chamber
+brood_cells:   resd 1      ; U_BROOD tiles in the underground map
+rate_deliv:    resd 1      ; deliveries during the last full in-game day
+day_mark:      resd 1      ; deliveries counter at the last day boundary
+evt_head:      resd 1      ; next slot of the HUD event ring
+evt_total:     resd 1      ; events ever pushed
+evt_log:       resd EVT_LOG_SIZE*2   ; (code, value) pairs
 cam_x:         resd 1
 cam_y:         resd 1
 ui_paused:     resd 1
 ui_speed:      resd 1
 ui_show_phero: resd 1
 ui_show_under: resd 1
+ui_show_stats: resd 1
+ui_feed_mode:  resd 1
+ui_show_panel: resd 1
+ui_mouse_x:    resd 1
+ui_mouse_y:    resd 1
 ui_fps:        resd 1
 ui_world_dirty: resd 1
 tick_accum:    resd 1
 
 section .data
 align 4
-; Bottom bar buttons: x, y, w, h, action (5 * BUTTON_size bytes)
+; Bottom action bar buttons: x, y, w, h, action (5 * BUTTON_size bytes)
+; order matters: rendering/hud.asm draws icon/label per index
 buttons:
-    dd 24,   676, 240, 40, BTN_PAUSE
-    dd 272,  676, 240, 40, BTN_SPEED
-    dd 520,  676, 240, 40, BTN_PHERO
-    dd 768,  676, 240, 40, BTN_LAYER
-    dd 1016, 676, 240, 40, BTN_RESET
+    ; top-left toolbar (6)
+    dd   6,   6, 40, 40, BTN_PAUSE
+    dd  50,   6, 40, 40, BTN_SPEED
+    dd  94,   6, 40, 40, BTN_RESET
+    dd 138,   6, 40, 40, BTN_PHERO
+    dd 182,   6, 40, 40, BTN_LAYER
+    dd 226,   6, 40, 40, BTN_PANEL
+    ; bottom bar (6): three management tools are not implemented yet
+    dd 330, 646, 96, 70, BTN_FEED
+    dd 430, 646, 96, 70, BTN_NONE
+    dd 530, 646, 96, 70, BTN_NONE
+    dd 630, 646, 96, 70, BTN_PHERO
+    dd 730, 646, 96, 70, BTN_LAYER
+    dd 830, 646, 96, 70, BTN_STATS
+    ; Colonie panel close box
+    dd 202,  57, 22, 22, BTN_PCLOSE
+NUM_BUTTONS_V: dd NUM_BUTTONS
 
 str_headless: db "--headless", 0
 fmt_headless: db "headless: %d ticks, stored=%d, deliveries=%d, deaths=%d", 10, 0
@@ -167,6 +217,11 @@ main:
     mov dword [ui_fps], 0
     mov dword [ui_world_dirty], 1
     mov dword [tick_accum], 0
+    mov dword [ui_show_stats], 0
+    mov dword [ui_feed_mode], 0
+    mov dword [ui_show_panel], 1
+    mov dword [ui_mouse_x], -1
+    mov dword [ui_mouse_y], -1
 
     mov edi, 0x00C0FFEE
     call rng_seed
@@ -250,6 +305,8 @@ main:
     je .keydown
     cmp eax, EV_MOUSEBUTTONDOWN
     je .mousedown
+    cmp eax, EV_MOUSEMOTION
+    je .mousemove
     jmp .poll
 
 .keydown:
@@ -297,13 +354,25 @@ main:
     call cam_pan
     jmp .poll
 
+.mousemove:
+    mov eax, [rsp+20]
+    mov [ui_mouse_x], eax
+    mov eax, [rsp+24]
+    mov [ui_mouse_y], eax
+    jmp .poll
+
 .mousedown:
+    cmp byte [rsp+16], 3        ; right button: leave the feeding tool
+    jne .not_right
+    mov dword [ui_feed_mode], 0
+    jmp .poll
+.not_right:
     cmp byte [rsp+16], 1        ; left button? (button byte at +16)
     jne .poll
     xor ecx, ecx
 .btn_loop:
-    cmp ecx, 5
-    jae .poll
+    cmp ecx, NUM_BUTTONS
+    jae .map_click
     mov eax, ecx
     imul eax, BUTTON_size
     lea rbx, [buttons]
@@ -328,6 +397,11 @@ main:
     jmp .btn_loop
 .btn_hit:
     mov eax, [rbx+BUTTON.action]
+    cmp eax, BTN_PCLOSE
+    jne .not_close
+    cmp dword [ui_show_panel], 0
+    je .poll                    ; panel hidden: the X is not there
+.not_close:
     cmp eax, BTN_PAUSE
     je .act_pause
     cmp eax, BTN_SPEED
@@ -338,6 +412,43 @@ main:
     je .act_layer
     cmp eax, BTN_RESET
     je .act_reset
+    cmp eax, BTN_STATS
+    je .act_stats
+    cmp eax, BTN_PANEL
+    je .act_panel
+    cmp eax, BTN_PCLOSE
+    je .act_pclose
+    cmp eax, BTN_FEED
+    je .act_feed
+    jmp .poll
+.act_feed:
+    xor dword [ui_feed_mode], 1
+    jmp .poll
+.map_click:
+    ; a click on the world with the feeding tool: drop a pile of food there
+    cmp dword [ui_feed_mode], 0
+    je .poll
+    mov edi, [rsp+20]
+    mov esi, [rsp+24]
+    call hud_blocks
+    test eax, eax
+    jnz .poll                   ; the click was on a panel, not on the map
+    mov edi, [rsp+20]
+    mov esi, [rsp+24]
+    call pick_tile
+    test eax, eax
+    js .poll
+    mov edi, eax
+    call food_drop
+    jmp .poll
+.act_stats:
+    xor dword [ui_show_stats], 1
+    jmp .poll
+.act_panel:
+    xor dword [ui_show_panel], 1
+    jmp .poll
+.act_pclose:
+    mov dword [ui_show_panel], 0
     jmp .poll
 .act_pause:
     xor dword [ui_paused], 1
@@ -481,3 +592,5 @@ str_eq:
 
 section .bss
 frame_count: resd 1
+
+section .note.GNU-stack noalloc noexec nowrite progbits
